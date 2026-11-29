@@ -89,24 +89,30 @@ async function loadHomrSessions() {
   const urls = {
     segnet: joinUrl(base, ui.segnetName.value.trim()),
     encoder: joinUrl(base, ui.encoderName.value.trim()),
-    decoder: joinUrl(base, ui.decoderName.value.trim())
+    decoder: joinUrl(base, ui.decoderName.value.trim()),
+    staffRelations: joinUrl(base, 'staff_relations_pdmx2-cc40992a36690003f7ed2bebe197016f19242fa6.onnx'),
+    staffPieces: joinUrl(base, 'staff_pieces_h1-165e413e0edb2d8d2486e2bface8f345e6641ec9.onnx'),
+    numbers: joinUrl(base, 'numbers_v1.onnx')
   };
   const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
   const options = { executionProviders, graphOptimizationLevel: 'all' };
   setStatus(`Carregando modelos (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
-  const [segnet, encoder, decoder] = await Promise.all([
+  const [segnet, encoder, decoder, staffRelations, staffPieces, numbers] = await Promise.all([
     ort.InferenceSession.create(urls.segnet, options),
     ort.InferenceSession.create(urls.encoder, options),
-    ort.InferenceSession.create(urls.decoder, options)
+    ort.InferenceSession.create(urls.decoder, options),
+    ort.InferenceSession.create(urls.staffRelations, options),
+    ort.InferenceSession.create(urls.staffPieces, options),
+    ort.InferenceSession.create(urls.numbers, options)
   ]);
-  return { segnet, encoder, decoder, urls };
+  return { segnet, encoder, decoder, staffRelations, staffPieces, numbers, urls };
 }
 
 async function convertPdfToMusicXml() {
   if (!pageCanvases.length) return;
   const base = ui.modelBase.value.trim();
-  if (!base || base === './models/' || base === './models') {
-    setStatus('Conversão OMR ainda em desenvolvimento: os modelos HOMR não foram configurados.', true);
+  if (!base) {
+    setStatus('Informe a URL base dos modelos HOMR.', true);
     return;
   }
   ui.convert.disabled = true;
@@ -119,7 +125,7 @@ async function convertPdfToMusicXml() {
     // 4) executar sessions.decoder de modo autoregressivo com KV-cache e vocabulário HOMR;
     // 5) portar homr/music_xml (builder + passes + serializer) para gerar MusicXML completo.
     console.info('Sessões HOMR prontas', sessions);
-    throw new Error('Modelos carregados com sucesso. O pós-processamento HOMR ainda precisa ser portado para JavaScript; consulte o README.');
+    throw new Error('Os seis modelos foram carregados. O pré e pós-processamento HOMR ainda precisa ser portado para JavaScript; consulte o README.');
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);

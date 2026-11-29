@@ -8,10 +8,10 @@ Site estático para converter partituras em PDF para MusicXML diretamente no nav
 - ✅ MusicXML pode ser aberto, visualizado e reproduzido com alphaTab (`ScoreTab`).
 - ✅ Controles de reprodução, parada, velocidade e download do MusicXML.
 - ✅ ONNX Runtime Web configurado para WebGPU com fallback para WebAssembly.
-- ✅ Carregador configurável para os modelos de segmentação, encoder e decoder do HOMR.
+- ✅ Os seis modelos ONNX oficiais do HOMR estão hospedados no próprio repositório e o carregador inclui segmentação, encoder, decoder, relação de pautas, junção horizontal e reconhecimento numérico.
 - 🚧 O porte do pré/pós-processamento do HOMR para JavaScript ainda está pendente.
 
-Na versão pública, o botão de conversão informa que o OMR está em desenvolvimento enquanto a URL padrão `./models/` não tiver sido substituída por um host de modelos válido. Isso evita apresentar a ausência dos pesos como uma falha inesperada para o visitante.
+Na versão pública, o botão carrega e valida os seis modelos. Em seguida, informa que o pré/pós-processamento ainda está em desenvolvimento. Isso distingue a disponibilidade dos pesos da implementação do pipeline completo.
 
 > **Importante:** os pesos ONNX não são, sozinhos, um conversor PDF → MusicXML. O HOMR também executa segmentação estrutural, reconstrução e dewarp de pautas, modelos auxiliares, decodificação transformer autoregressiva e um gerador MusicXML extenso. A interface não simula uma conversão: ela informa claramente quando os modelos foram carregados, mas o pipeline restante ainda não foi portado.
 
