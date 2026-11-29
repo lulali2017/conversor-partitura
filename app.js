@@ -333,8 +333,10 @@ function argmax(values) {
 async function loadDecoderResources() {
   if (!decoderSession) {
     const url = joinUrl(ui.modelBase.value.trim(), ui.decoderName.value.trim());
-    const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
-    setStatus(`Carregando decoder (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
+    // O decoder HOMR usa SkipLayerNormalization com formas dinâmicas. O kernel
+    // WebGPU do ORT Web 1.21 falha nessa combinação; WASM é a rota compatível.
+    const executionProviders = ['wasm'];
+    setStatus('Carregando decoder (WASM compatível)…');
     decoderSession = await ort.InferenceSession.create(url, {
       executionProviders,
       graphOptimizationLevel: 'all'

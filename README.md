@@ -13,6 +13,7 @@ Site estático para converter partituras em PDF para MusicXML diretamente no nav
 - ✅ Reconstrução inicial das pautas por projeção das linhas segmentadas, agrupamento em conjuntos de cinco linhas e marcação visual das regiões candidatas.
 - ✅ Recorte, centralização, normalização `(x − 0,7931) / 0,1738` e execução do encoder HOMR no formato `[1, 1, 256, 1280]` para cada pauta candidata.
 - ✅ Decoder autoregressivo inicial com os 32 caches KV, seis ramos de tokens, vocabulário oficial e parada por EOS; por enquanto executado na primeira pauta para validação no navegador.
+- ℹ️ O decoder é executado em WASM porque o kernel WebGPU `SkipLayerNormalization` do ONNX Runtime Web 1.21 é incompatível com as formas dinâmicas deste checkpoint. Segmentação e encoder continuam usando WebGPU quando disponível.
 - 🚧 O porte do pré/pós-processamento do HOMR para JavaScript ainda está pendente.
 
 Na versão pública, o botão carrega e valida os seis modelos. Em seguida, informa que o pré/pós-processamento ainda está em desenvolvimento. Isso distingue a disponibilidade dos pesos da implementação do pipeline completo.
