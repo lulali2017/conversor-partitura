@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Converta partituras em PDF para MusicXML no navegador e visualize partitura, tablatura e áudio.">
+  <title>Conversor de Partitura</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1020; --panel:#121a30; --line:#283554; --text:#edf2ff; --muted:#9da9c7; --brand:#65e6bb; --brand2:#77a6ff; --danger:#ff8a9b; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif; background:radial-gradient(circle at 80% -10%,#20335d 0,transparent 34%),var(--bg); color:var(--text); }
+    button,input,select { font:inherit; }
+    .shell { width:min(1180px,calc(100% - 32px)); margin:auto; }
+    header { padding:46px 0 24px; }
+    .eyebrow { color:var(--brand); text-transform:uppercase; letter-spacing:.16em; font-size:.75rem; font-weight:800; }
+    h1 { font-size:clamp(2rem,5vw,4.4rem); letter-spacing:-.055em; line-height:.96; max-width:850px; margin:.55rem 0 1rem; }
+    .lead { max-width:720px; color:var(--muted); font-size:1.05rem; line-height:1.65; }
+    .privacy { display:inline-flex; gap:.5rem; align-items:center; margin-top:1rem; padding:.55rem .8rem; border:1px solid #2a4961; border-radius:999px; color:#bcefdc; background:#102437; font-size:.85rem; }
+    main { display:grid; gap:18px; padding-bottom:48px; }
+    .panel { background:color-mix(in srgb,var(--panel) 94%,transparent); border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 18px 60px #0004; }
+    .panel-head { padding:18px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .panel-head h2 { font-size:1rem; margin:0; }
+    .upload-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:20px; }
+    .drop { min-height:190px; display:grid; place-items:center; text-align:center; border:1px dashed #496080; border-radius:16px; padding:24px; cursor:pointer; transition:.2s; background:#0d1529; }
+    .drop:hover,.drop.drag { border-color:var(--brand); background:#102238; transform:translateY(-1px); }
+    .drop strong { display:block; margin:.6rem 0 .35rem; }
+    .drop span { color:var(--muted); font-size:.88rem; }
+    .drop input { position:absolute; width:1px; height:1px; opacity:0; }
+    .icon { font-size:2rem; }
+    .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+    button,.button { border:0; border-radius:10px; padding:.7rem 1rem; color:#06131a; background:var(--brand); font-weight:800; cursor:pointer; text-decoration:none; }
+    button.secondary { color:var(--text); background:#253453; }
+    button:disabled { opacity:.42; cursor:not-allowed; }
+    .status { color:var(--muted); font-size:.88rem; }
+    .status.error { color:var(--danger); }
+    .workspace { display:grid; grid-template-columns:minmax(300px,.78fr) minmax(420px,1.22fr); min-height:580px; }
+    .preview { border-right:1px solid var(--line); background:#0c1324; min-width:0; }
+    #pdf-pages { padding:14px; display:grid; gap:14px; max-height:780px; overflow:auto; }
+    #pdf-pages canvas { display:block; width:100%; height:auto; background:white; border-radius:5px; box-shadow:0 6px 20px #0008; }
+    .empty { color:var(--muted); min-height:320px; display:grid; place-items:center; text-align:center; padding:30px; }
+    .score-side { min-width:0; background:#f8f8f7; color:#151515; }
+    .score-toolbar { position:sticky; top:0; z-index:2; padding:10px; background:#e7e9ee; display:flex; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #c7ccd6; }
+    .score-toolbar button { padding:.52rem .72rem; }
+    .score-toolbar label { font-size:.78rem; font-weight:700; margin-left:auto; }
+    .score-toolbar input { width:110px; accent-color:#1e8669; }
+    #score { min-height:480px; padding:16px; overflow:auto; }
+    .model-config { padding:18px 20px; display:grid; gap:12px; }
+    .model-config summary { cursor:pointer; font-weight:800; }
+    .field { display:grid; grid-template-columns:170px 1fr; gap:10px; align-items:center; }
+    .field label { color:var(--muted); font-size:.85rem; }
+    .field input { width:100%; min-width:0; border:1px solid var(--line); border-radius:9px; background:#091126; color:var(--text); padding:.62rem .72rem; }
+    .note { color:var(--muted); font-size:.84rem; line-height:1.5; margin:0; }
+    footer { padding:24px 0 40px; color:var(--muted); font-size:.84rem; line-height:1.6; }
+    footer a { color:var(--brand); }
+    @media (max-width:820px) { .upload-grid,.workspace { grid-template-columns:1fr; } .preview { border-right:0; border-bottom:1px solid var(--line); } .field { grid-template-columns:1fr; gap:4px; } }
+  </style>
+</head>
+<body>
+  <header class="shell">
+    <div class="eyebrow">OMR no navegador</div>
+    <h1>Da partitura impressa ao violão.</h1>
+    <p class="lead">Abra um PDF, converta para MusicXML e estude com partitura, tablatura e reprodução sincronizada — sem enviar sua música para um servidor.</p>
+    <div class="privacy">● Processamento local e privado</div>
+  </header>
+
+  <main class="shell">
+    <section class="panel" aria-labelledby="upload-title">
+      <div class="panel-head"><h2 id="upload-title">1. Escolha a entrada</h2><span id="status" class="status" role="status">Pronto</span></div>
+      <div class="upload-grid">
+        <label class="drop" id="pdf-drop"><input id="pdf-input" type="file" accept="application/pdf,.pdf"><span><b class="icon">▤</b><strong>Abrir partitura em PDF</strong><span>Clique ou arraste o arquivo aqui</span></span></label>
+        <label class="drop" id="xml-drop"><input id="xml-input" type="file" accept="application/vnd.recordare.musicxml+xml,application/xml,text/xml,.musicxml,.xml"><span><b class="icon">♫</b><strong>Abrir MusicXML existente</strong><span>Visualize e toque imediatamente</span></span></label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><button id="convert" disabled>Converter PDF</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
+      <div class="workspace">
+        <div class="preview"><div id="pdf-pages"><div class="empty">As páginas do PDF aparecerão aqui.</div></div></div>
+        <div class="score-side">
+          <div class="score-toolbar" aria-label="Controles do player">
+            <button id="play" disabled>▶ Tocar</button><button id="stop" class="secondary" disabled>■ Parar</button>
+            <label for="speed">Velocidade <span id="speed-value">100%</span></label><input id="speed" type="range" min="50" max="150" value="100" step="5" disabled>
+          </div>
+          <div id="score"><div class="empty">A partitura e a tablatura aparecerão aqui.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <details class="model-config">
+        <summary>Configuração dos modelos HOMR (.onnx)</summary>
+        <p class="note">Informe uma URL base pública que aceite CORS. Os nomes seguem a versão atual do HOMR. A primeira execução baixa os pesos no dispositivo.</p>
+        <div class="field"><label for="model-base">URL base dos modelos</label><input id="model-base" value="./models/" spellcheck="false"></div>
+        <div class="field"><label for="segnet-name">Segmentação</label><input id="segnet-name" value="segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f.onnx" spellcheck="false"></div>
+        <div class="field"><label for="encoder-name">Encoder</label><input id="encoder-name" value="encoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.onnx" spellcheck="false"></div>
+        <div class="field"><label for="decoder-name">Decoder</label><input id="decoder-name" value="decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.onnx" spellcheck="false"></div>
+        <p class="note">Nota técnica: esta versão inicial valida o carregamento dos modelos e prepara as páginas. O porte fiel do pipeline HOMR (reconstrução de pautas, recortes/dewarp, decoder autoregressivo e gerador MusicXML) está marcado no código como próxima etapa.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="shell">Projeto público sob <a href="LICENSE">AGPL-3.0</a>. O motor OMR é baseado no projeto open-source <a href="https://github.com/liebharc/homr" rel="noreferrer">HOMR</a>, de Christoph Liebhauser e contribuidores. Visualização por <a href="https://www.alphatab.net/" rel="noreferrer">alphaTab</a>.</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs" type="module"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.6.3/dist/alphaTab.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
