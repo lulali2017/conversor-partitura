@@ -211,6 +211,57 @@ function paintSegmentation(canvas, segmentation) {
   canvas.getContext('2d').drawImage(overlay, 0, 0);
 }
 
+function detectStaffGroups(segmentation) {
+  const { classes, width, height } = segmentation;
+  const rowInk = new Float32Array(height);
+  let strongest = 0;
+  for (let y = 0; y < height; y += 1) {
+    let count = 0;
+    for (let x = 0; x < width; x += 1) if (classes[y * width + x] === 4) count += 1;
+    rowInk[y] = count / width;
+    strongest = Math.max(strongest, rowInk[y]);
+  }
+  const threshold = Math.max(0.012, strongest * 0.24);
+  const lineCenters = [];
+  let start = -1;
+  for (let y = 0; y <= height; y += 1) {
+    if (y < height && rowInk[y] >= threshold && start < 0) start = y;
+    if ((y === height || rowInk[y] < threshold) && start >= 0) {
+      const end = y - 1;
+      lineCenters.push((start + end) / 2);
+      start = -1;
+    }
+  }
+  const groups = [];
+  for (let index = 0; index <= lineCenters.length - 5; index += 1) {
+    const lines = lineCenters.slice(index, index + 5);
+    const gaps = lines.slice(1).map((value, gapIndex) => value - lines[gapIndex]);
+    const average = gaps.reduce((sum, value) => sum + value, 0) / gaps.length;
+    if (average < 2) continue;
+    const consistent = gaps.every((gap) => Math.abs(gap - average) <= Math.max(2.5, average * 0.38));
+    if (!consistent) continue;
+    groups.push({ lines, unit: average, top: Math.max(0, lines[0] - average * 4), bottom: Math.min(height, lines[4] + average * 4) });
+    index += 4;
+  }
+  return groups;
+}
+
+function paintStaffGroups(canvas, groups) {
+  const context = canvas.getContext('2d');
+  context.save();
+  context.lineWidth = Math.max(3, canvas.width / 550);
+  context.font = `${Math.max(18, canvas.width / 55)}px system-ui`;
+  groups.forEach((group, index) => {
+    context.strokeStyle = '#00dca8';
+    context.fillStyle = '#063f35cc';
+    context.strokeRect(2, group.top, canvas.width - 4, group.bottom - group.top);
+    context.fillRect(4, group.top + 4, Math.max(120, canvas.width / 9), Math.max(28, canvas.width / 45));
+    context.fillStyle = '#ffffff';
+    context.fillText(`Pauta ${index + 1}`, 12, group.top + Math.max(25, canvas.width / 58));
+  });
+  context.restore();
+}
+
 async function convertPdfToMusicXml() {
   if (!pageCanvases.length) return;
   if (ui.convert.dataset.done === 'true') return;
@@ -225,9 +276,11 @@ async function convertPdfToMusicXml() {
       setStatus(`Analisando símbolos e pautas: ${done} de ${total} blocos…`);
     });
     paintSegmentation(pageCanvases[0], segmentation);
+    const staffGroups = detectStaffGroups(segmentation);
+    paintStaffGroups(pageCanvases[0], staffGroups);
     ui.convert.dataset.done = 'true';
     ui.convert.textContent = 'Segmentação pronta';
-    setStatus('Segmentação concluída na primeira página. Reconstrução das pautas é a próxima etapa.');
+    setStatus(`Segmentação concluída: ${staffGroups.length} pauta(s) candidata(s) encontrada(s) na primeira página.`);
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);
