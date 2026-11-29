@@ -14,6 +14,7 @@ const ui = {
 let pageCanvases = [];
 let musicXml = '';
 let alphaTabApi = null;
+let segnetSession = null;
 
 function setStatus(message, error = false) {
   ui.status.textContent = message;
@@ -29,6 +30,8 @@ async function renderPdf(file) {
   ui.convert.disabled = true;
   ui.pdfPages.replaceChildren();
   pageCanvases = [];
+  ui.convert.dataset.done = '';
+  ui.convert.textContent = 'Analisar PDF';
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     setStatus(`Renderizando página ${pageNumber} de ${pdf.numPages}…`);
@@ -108,8 +111,109 @@ async function loadHomrSessions() {
   return { segnet, encoder, decoder, staffRelations, staffPieces, numbers, urls };
 }
 
+async function loadSegnet() {
+  if (segnetSession) return segnetSession;
+  const url = joinUrl(ui.modelBase.value.trim(), ui.segnetName.value.trim());
+  const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
+  setStatus(`Carregando segmentação (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
+  segnetSession = await ort.InferenceSession.create(url, {
+    executionProviders,
+    graphOptimizationLevel: 'all'
+  });
+  return segnetSession;
+}
+
+function patchOrigins(length, size = 320) {
+  const origins = [];
+  for (let cursor = 0; cursor < Math.max(length, size); cursor += size) {
+    origins.push(Math.max(0, Math.min(cursor, length - size)));
+  }
+  return [...new Set(origins)];
+}
+
+function makeSegnetBatch(image, width, height, patches) {
+  const size = 320;
+  const plane = size * size;
+  const data = new Float32Array(patches.length * 3 * plane);
+  for (let batch = 0; batch < patches.length; batch += 1) {
+    const { x, y } = patches[batch];
+    for (let py = 0; py < size; py += 1) {
+      for (let px = 0; px < size; px += 1) {
+        const sourceX = x + px;
+        const sourceY = y + py;
+        let gray = 255;
+        if (sourceX >= 0 && sourceX < width && sourceY >= 0 && sourceY < height) {
+          const source = (sourceY * width + sourceX) * 4;
+          gray = image[source] * 0.299 + image[source + 1] * 0.587 + image[source + 2] * 0.114;
+        }
+        const target = py * size + px;
+        data[batch * 3 * plane + target] = gray;
+        data[batch * 3 * plane + plane + target] = gray;
+        data[batch * 3 * plane + plane * 2 + target] = gray;
+      }
+    }
+  }
+  return new ort.Tensor('float32', data, [patches.length, 3, size, size]);
+}
+
+async function segmentCanvas(canvas, onProgress = () => {}) {
+  const session = await loadSegnet();
+  const width = canvas.width;
+  const height = canvas.height;
+  const source = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, width, height);
+  const patches = [];
+  for (const y of patchOrigins(height)) for (const x of patchOrigins(width)) patches.push({ x, y });
+  const classes = new Uint8Array(width * height);
+  const batchSize = navigator.gpu ? 4 : 1;
+  const size = 320;
+  const plane = size * size;
+  for (let start = 0; start < patches.length; start += batchSize) {
+    const group = patches.slice(start, start + batchSize);
+    const result = await session.run({ input: makeSegnetBatch(source.data, width, height, group) });
+    const logits = result.output.data;
+    group.forEach(({ x, y }, batch) => {
+      for (let py = 0; py < size && y + py < height; py += 1) {
+        for (let px = 0; px < size && x + px < width; px += 1) {
+          const pixel = py * size + px;
+          let bestClass = 0;
+          let bestValue = -Infinity;
+          for (let classIndex = 0; classIndex < 6; classIndex += 1) {
+            const value = logits[(batch * 6 + classIndex) * plane + pixel];
+            if (value > bestValue) { bestValue = value; bestClass = classIndex; }
+          }
+          classes[(y + py) * width + x + px] = bestClass;
+        }
+      }
+    });
+    onProgress(Math.min(start + group.length, patches.length), patches.length);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+  return { classes, width, height };
+}
+
+function paintSegmentation(canvas, segmentation) {
+  const colors = [null, [255, 80, 80], [255, 205, 65], [165, 90, 255], [55, 210, 255], [80, 235, 140]];
+  const overlay = document.createElement('canvas');
+  overlay.width = segmentation.width;
+  overlay.height = segmentation.height;
+  const context = overlay.getContext('2d');
+  const image = context.createImageData(segmentation.width, segmentation.height);
+  for (let index = 0; index < segmentation.classes.length; index += 1) {
+    const color = colors[segmentation.classes[index]];
+    if (!color) continue;
+    const offset = index * 4;
+    image.data[offset] = color[0];
+    image.data[offset + 1] = color[1];
+    image.data[offset + 2] = color[2];
+    image.data[offset + 3] = 105;
+  }
+  context.putImageData(image, 0, 0);
+  canvas.getContext('2d').drawImage(overlay, 0, 0);
+}
+
 async function convertPdfToMusicXml() {
   if (!pageCanvases.length) return;
+  if (ui.convert.dataset.done === 'true') return;
   const base = ui.modelBase.value.trim();
   if (!base) {
     setStatus('Informe a URL base dos modelos HOMR.', true);
@@ -117,15 +221,13 @@ async function convertPdfToMusicXml() {
   }
   ui.convert.disabled = true;
   try {
-    const sessions = await loadHomrSessions();
-    // Integração preparada para a próxima etapa do porte:
-    // 1) normalizar cada canvas conforme homr/segmentation/inference_segnet.py;
-    // 2) executar sessions.segnet e reconstruir pautas/âncoras/barlines;
-    // 3) dewarpar/recortar cada pauta e executar sessions.encoder;
-    // 4) executar sessions.decoder de modo autoregressivo com KV-cache e vocabulário HOMR;
-    // 5) portar homr/music_xml (builder + passes + serializer) para gerar MusicXML completo.
-    console.info('Sessões HOMR prontas', sessions);
-    throw new Error('Os seis modelos foram carregados. O pré e pós-processamento HOMR ainda precisa ser portado para JavaScript; consulte o README.');
+    const segmentation = await segmentCanvas(pageCanvases[0], (done, total) => {
+      setStatus(`Analisando símbolos e pautas: ${done} de ${total} blocos…`);
+    });
+    paintSegmentation(pageCanvases[0], segmentation);
+    ui.convert.dataset.done = 'true';
+    ui.convert.textContent = 'Segmentação pronta';
+    setStatus('Segmentação concluída na primeira página. Reconstrução das pautas é a próxima etapa.');
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);
@@ -136,7 +238,7 @@ async function convertPdfToMusicXml() {
       true
     );
   } finally {
-    ui.convert.disabled = false;
+    ui.convert.disabled = ui.convert.dataset.done === 'true';
   }
 }
 
