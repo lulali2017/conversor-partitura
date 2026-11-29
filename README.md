@@ -11,6 +11,8 @@ Site estático para converter partituras em PDF para MusicXML diretamente no nav
 - ✅ Carregador configurável para os modelos de segmentação, encoder e decoder do HOMR.
 - 🚧 O porte do pré/pós-processamento do HOMR para JavaScript ainda está pendente.
 
+Na versão pública, o botão de conversão informa que o OMR está em desenvolvimento enquanto a URL padrão `./models/` não tiver sido substituída por um host de modelos válido. Isso evita apresentar a ausência dos pesos como uma falha inesperada para o visitante.
+
 > **Importante:** os pesos ONNX não são, sozinhos, um conversor PDF → MusicXML. O HOMR também executa segmentação estrutural, reconstrução e dewarp de pautas, modelos auxiliares, decodificação transformer autoregressiva e um gerador MusicXML extenso. A interface não simula uma conversão: ela informa claramente quando os modelos foram carregados, mas o pipeline restante ainda não foi portado.
 
 ## Arquitetura

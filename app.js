@@ -104,6 +104,11 @@ async function loadHomrSessions() {
 
 async function convertPdfToMusicXml() {
   if (!pageCanvases.length) return;
+  const base = ui.modelBase.value.trim();
+  if (!base || base === './models/' || base === './models') {
+    setStatus('Conversão OMR ainda em desenvolvimento: os modelos HOMR não foram configurados.', true);
+    return;
+  }
   ui.convert.disabled = true;
   try {
     const sessions = await loadHomrSessions();
@@ -116,7 +121,14 @@ async function convertPdfToMusicXml() {
     console.info('Sessões HOMR prontas', sessions);
     throw new Error('Modelos carregados com sucesso. O pós-processamento HOMR ainda precisa ser portado para JavaScript; consulte o README.');
   } catch (error) {
-    setStatus(error.message || 'Falha na conversão', true);
+    const detail = String(error?.message || error || 'Falha desconhecida');
+    const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);
+    setStatus(
+      missingModel
+        ? 'Não foi possível baixar os modelos HOMR. Confira a URL pública e a permissão CORS.'
+        : `Conversão indisponível: ${detail}`,
+      true
+    );
   } finally {
     ui.convert.disabled = false;
   }

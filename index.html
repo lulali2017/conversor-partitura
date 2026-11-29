@@ -74,6 +74,9 @@
 
     <section class="panel">
       <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><button id="convert" disabled>Converter PDF</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
+      <div id="omr-notice" style="padding:12px 20px;border-bottom:1px solid var(--line);background:#251f12;color:#f4d78b;font-size:.88rem;line-height:1.5">
+        A conversão automática ainda está em desenvolvimento. Você já pode abrir PDFs para conferir as páginas e importar arquivos MusicXML para usar partitura, tablatura e áudio.
+      </div>
       <div class="workspace">
         <div class="preview"><div id="pdf-pages"><div class="empty">As páginas do PDF aparecerão aqui.</div></div></div>
         <div class="score-side">
@@ -89,7 +92,7 @@
     <section class="panel">
       <details class="model-config">
         <summary>Configuração dos modelos HOMR (.onnx)</summary>
-        <p class="note">Informe uma URL base pública que aceite CORS. Os nomes seguem a versão atual do HOMR. A primeira execução baixa os pesos no dispositivo.</p>
+        <p class="note">Configuração para desenvolvimento. Informe uma URL base pública que aceite CORS somente depois que todos os pesos e o pipeline HOMR em JavaScript estiverem disponíveis.</p>
         <div class="field"><label for="model-base">URL base dos modelos</label><input id="model-base" value="./models/" spellcheck="false"></div>
         <div class="field"><label for="segnet-name">Segmentação</label><input id="segnet-name" value="segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f.onnx" spellcheck="false"></div>
         <div class="field"><label for="encoder-name">Encoder</label><input id="encoder-name" value="encoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.onnx" spellcheck="false"></div>
