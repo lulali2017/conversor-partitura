@@ -15,6 +15,8 @@ let pageCanvases = [];
 let musicXml = '';
 let alphaTabApi = null;
 let segnetSession = null;
+let encoderSession = null;
+let staffContexts = [];
 
 function setStatus(message, error = false) {
   ui.status.textContent = message;
@@ -30,6 +32,7 @@ async function renderPdf(file) {
   ui.convert.disabled = true;
   ui.pdfPages.replaceChildren();
   pageCanvases = [];
+  staffContexts = [];
   ui.convert.dataset.done = '';
   ui.convert.textContent = 'Analisar PDF';
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -188,7 +191,7 @@ async function segmentCanvas(canvas, onProgress = () => {}) {
     onProgress(Math.min(start + group.length, patches.length), patches.length);
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
-  return { classes, width, height };
+  return { classes, width, height, source };
 }
 
 function paintSegmentation(canvas, segmentation) {
@@ -262,6 +265,59 @@ function paintStaffGroups(canvas, groups) {
   context.restore();
 }
 
+async function loadEncoder() {
+  if (encoderSession) return encoderSession;
+  const url = joinUrl(ui.modelBase.value.trim(), ui.encoderName.value.trim());
+  const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
+  setStatus(`Carregando encoder (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
+  encoderSession = await ort.InferenceSession.create(url, {
+    executionProviders,
+    graphOptimizationLevel: 'all'
+  });
+  return encoderSession;
+}
+
+function makeEncoderTensor(segmentation, group) {
+  const sourceCanvas = document.createElement('canvas');
+  sourceCanvas.width = segmentation.width;
+  sourceCanvas.height = segmentation.height;
+  sourceCanvas.getContext('2d').putImageData(segmentation.source, 0, 0);
+  const cropTop = Math.floor(group.top);
+  const cropHeight = Math.max(1, Math.ceil(group.bottom - group.top));
+  const target = document.createElement('canvas');
+  target.width = 1280;
+  target.height = 256;
+  const context = target.getContext('2d', { willReadFrequently: true });
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, target.width, target.height);
+  const scaledHeight = Math.min(256, Math.max(1, Math.round(cropHeight / segmentation.width * 1280)));
+  const yOffset = Math.floor((256 - scaledHeight) / 2);
+  context.drawImage(sourceCanvas, 0, cropTop, segmentation.width, cropHeight, 0, yOffset, 1280, scaledHeight);
+  const pixels = context.getImageData(0, 0, 1280, 256).data;
+  const normalized = new Float32Array(1280 * 256);
+  for (let index = 0; index < normalized.length; index += 1) {
+    const offset = index * 4;
+    const gray = (pixels[offset] * 0.299 + pixels[offset + 1] * 0.587 + pixels[offset + 2] * 0.114) / 255;
+    normalized[index] = (gray - 0.7931) / 0.1738;
+  }
+  return new ort.Tensor('float32', normalized, [1, 1, 256, 1280]);
+}
+
+async function encodeStaffGroups(segmentation, groups, onProgress = () => {}) {
+  if (!groups.length) return [];
+  segnetSession?.release?.();
+  segnetSession = null;
+  const encoder = await loadEncoder();
+  const contexts = [];
+  for (let index = 0; index < groups.length; index += 1) {
+    const result = await encoder.run({ input: makeEncoderTensor(segmentation, groups[index]) });
+    contexts.push(result.output);
+    onProgress(index + 1, groups.length);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+  return contexts;
+}
+
 async function convertPdfToMusicXml() {
   if (!pageCanvases.length) return;
   if (ui.convert.dataset.done === 'true') return;
@@ -277,10 +333,13 @@ async function convertPdfToMusicXml() {
     });
     paintSegmentation(pageCanvases[0], segmentation);
     const staffGroups = detectStaffGroups(segmentation);
+    staffContexts = await encodeStaffGroups(segmentation, staffGroups, (done, total) => {
+      setStatus(`Codificando pautas: ${done} de ${total}…`);
+    });
     paintStaffGroups(pageCanvases[0], staffGroups);
     ui.convert.dataset.done = 'true';
     ui.convert.textContent = 'Segmentação pronta';
-    setStatus(`Segmentação concluída: ${staffGroups.length} pauta(s) candidata(s) encontrada(s) na primeira página.`);
+    setStatus(`${staffGroups.length} pauta(s) segmentada(s) e codificada(s). Decoder musical é a próxima etapa.`);
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);

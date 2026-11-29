@@ -11,6 +11,7 @@ Site estático para converter partituras em PDF para MusicXML diretamente no nav
 - ✅ Os seis modelos ONNX oficiais do HOMR estão hospedados no próprio repositório e o carregador inclui segmentação, encoder, decoder, relação de pautas, junção horizontal e reconhecimento numérico.
 - ✅ Inferência real do modelo de segmentação no navegador, em blocos de 320×320, com WebGPU/WASM e sobreposição visual das classes detectadas na primeira página.
 - ✅ Reconstrução inicial das pautas por projeção das linhas segmentadas, agrupamento em conjuntos de cinco linhas e marcação visual das regiões candidatas.
+- ✅ Recorte, centralização, normalização `(x − 0,7931) / 0,1738` e execução do encoder HOMR no formato `[1, 1, 256, 1280]` para cada pauta candidata.
 - 🚧 O porte do pré/pós-processamento do HOMR para JavaScript ainda está pendente.
 
 Na versão pública, o botão carrega e valida os seis modelos. Em seguida, informa que o pré/pós-processamento ainda está em desenvolvimento. Isso distingue a disponibilidade dos pesos da implementação do pipeline completo.
