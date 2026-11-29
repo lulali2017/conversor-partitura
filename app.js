@@ -17,6 +17,9 @@ let alphaTabApi = null;
 let segnetSession = null;
 let encoderSession = null;
 let staffContexts = [];
+let decoderSession = null;
+let homrVocabulary = null;
+let decodedStaffs = [];
 
 function setStatus(message, error = false) {
   ui.status.textContent = message;
@@ -318,6 +321,78 @@ async function encodeStaffGroups(segmentation, groups, onProgress = () => {}) {
   return contexts;
 }
 
+function argmax(values) {
+  let bestIndex = 0;
+  let bestValue = -Infinity;
+  for (let index = 0; index < values.length; index += 1) {
+    if (values[index] > bestValue) { bestValue = values[index]; bestIndex = index; }
+  }
+  return bestIndex;
+}
+
+async function loadDecoderResources() {
+  if (!decoderSession) {
+    const url = joinUrl(ui.modelBase.value.trim(), ui.decoderName.value.trim());
+    const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
+    setStatus(`Carregando decoder (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
+    decoderSession = await ort.InferenceSession.create(url, {
+      executionProviders,
+      graphOptimizationLevel: 'all'
+    });
+  }
+  if (!homrVocabulary) {
+    const response = await fetch(joinUrl(ui.modelBase.value.trim(), 'vocabulary.json'));
+    if (!response.ok) throw new Error(`Vocabulário HOMR indisponível (${response.status}).`);
+    homrVocabulary = await response.json();
+  }
+  return { decoder: decoderSession, vocabulary: homrVocabulary };
+}
+
+function int64Token(value) {
+  return new ort.Tensor('int64', BigInt64Array.from([BigInt(value)]), [1, 1]);
+}
+
+async function decodeStaff(contextTensor, onProgress = () => {}, maxLength = 608) {
+  const { decoder, vocabulary } = await loadDecoderResources();
+  let rhythm = 1;
+  let pitch = 0;
+  let lift = 0;
+  let articulation = 0;
+  let slur = 0;
+  let caches = Array.from({ length: 32 }, () => new ort.Tensor('float32', new Float32Array(0), [1, 8, 0, 64]));
+  const reducedContext = new ort.Tensor('float32', contextTensor.data.slice(0, 512), [1, 1, 512]);
+  const symbols = [];
+  for (let step = 0; step < maxLength; step += 1) {
+    const feeds = {
+      rhythms: int64Token(rhythm), pitchs: int64Token(pitch), lifts: int64Token(lift),
+      articulations: int64Token(articulation), slurs: int64Token(slur),
+      context: step === 0 ? contextTensor : reducedContext,
+      cache_len: new ort.Tensor('int64', BigInt64Array.from([BigInt(step)]), [1])
+    };
+    caches.forEach((cache, index) => { feeds[`cache_in${index}`] = cache; });
+    const result = await decoder.run(feeds);
+    rhythm = argmax(result.out_rhythms.data);
+    pitch = argmax(result.out_pitchs.data);
+    lift = argmax(result.out_lifts.data);
+    articulation = argmax(result.out_articulations.data);
+    slur = argmax(result.out_slurs.data);
+    const position = argmax(result.out_positions.data);
+    caches = Array.from({ length: 32 }, (_, index) => result[`cache_out${index}`]);
+    if (rhythm === 2) break;
+    symbols.push({
+      rhythm: vocabulary.rhythm[rhythm], pitch: vocabulary.pitch[pitch],
+      lift: vocabulary.lift[lift], articulation: vocabulary.articulation[articulation],
+      slur: vocabulary.slur[slur], position: vocabulary.position[position],
+      attention: Array.from(result.attention.data)
+    });
+    if (step % 4 === 0) {
+      onProgress(step + 1, maxLength);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }
+  return symbols;
+}
+
 async function convertPdfToMusicXml() {
   if (!pageCanvases.length) return;
   if (ui.convert.dataset.done === 'true') return;
@@ -336,10 +411,17 @@ async function convertPdfToMusicXml() {
     staffContexts = await encodeStaffGroups(segmentation, staffGroups, (done, total) => {
       setStatus(`Codificando pautas: ${done} de ${total}…`);
     });
+    decodedStaffs = [];
+    if (staffContexts.length) {
+      const firstStaff = await decodeStaff(staffContexts[0], (done, total) => {
+        setStatus(`Decodificando a primeira pauta: token ${done} de até ${total}…`);
+      });
+      decodedStaffs.push(firstStaff);
+    }
     paintStaffGroups(pageCanvases[0], staffGroups);
     ui.convert.dataset.done = 'true';
     ui.convert.textContent = 'Segmentação pronta';
-    setStatus(`${staffGroups.length} pauta(s) segmentada(s) e codificada(s). Decoder musical é a próxima etapa.`);
+    setStatus(`${staffGroups.length} pauta(s) codificada(s); primeira pauta decodificada em ${decodedStaffs[0]?.length ?? 0} símbolo(s).`);
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);

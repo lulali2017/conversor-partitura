@@ -12,3 +12,5 @@ Pesos ONNX oficiais obtidos do release `onnx_checkpoints` do projeto [HOMR](http
 | `numbers_v1.onnx` | Reconhecimento de números e fórmulas de compasso |
 
 Os modelos são redistribuídos conforme os termos e avisos do projeto HOMR. Consulte a [licença principal](../LICENSE) e o [repositório original](https://github.com/liebharc/homr) para informações sobre código, pesos e dados de treinamento.
+
+`vocabulary.json` contém, na ordem dos índices do checkpoint, os vocabulários de ritmo, altura, acidente, posição, articulação e ligadura usados pelo decoder.
