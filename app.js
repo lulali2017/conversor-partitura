@@ -23,6 +23,7 @@ const ui = {
   progressPercent: $('#progress-percent'), progressEta: $('#progress-eta'), progressBar: $('#progress-bar'),
   progressDrag: $('#progress-drag'),
   batchConfirmActions: $('#batch-confirm-actions'), batchStart: $('#batch-start'), batchCancel: $('#batch-cancel'),
+  progressCloseActions: $('#progress-close-actions'), progressClose: $('#progress-close'),
   xmlDialog: $('#xml-dialog'), selectedNote: $('#selected-note'), noteStep: $('#note-step'),
   noteAlter: $('#note-alter'), noteOctave: $('#note-octave'), noteType: $('#note-type'),
   noteDown: $('#note-down'), noteUp: $('#note-up'),
@@ -819,6 +820,7 @@ async function runSequentialConversion(files, directory) {
   if (!files.length) return;
   batchRunning = true;
   batchCancellationRequested = false;
+  ui.progressCloseActions.hidden = true;
   ui.batchConvert.disabled = true;
   ui.batchConfirmActions.hidden = false;
   ui.batchStart.hidden = true;
@@ -858,11 +860,18 @@ async function runSequentialConversion(files, directory) {
     }
     if (batchCancellationRequested) {
       setStatus(`Conversão cancelada. ${completed} arquivo(s) já haviam sido salvos; a fila foi limpa.`, false, 0, false);
+      ui.progressCloseActions.hidden = false;
       return;
     }
     const ending = failed.length ? ` ${failed.length} falharam e ficaram no fim da fila.` : '';
-    setStatus(`${completed} arquivo(s) convertido(s) e salvo(s).${ending}`, failed.length > 0, 100, true);
-    window.alert(`Conversão concluída: ${completed} arquivo(s) salvo(s).${ending}`);
+    window.clearTimeout(progressHideTimer);
+    ui.progressFloat.hidden = false;
+    ui.progressFloat.classList.remove('error');
+    ui.progressMessage.textContent = `Conversão concluída: ${completed} arquivo(s) salvo(s).${ending}`;
+    ui.progressPercent.textContent = '100%';
+    ui.progressEta.textContent = 'Processamento finalizado';
+    ui.progressBar.style.width = '100%';
+    ui.progressCloseActions.hidden = false;
   } catch (error) {
     setStatus(`A sequência parou após ${completed} arquivo(s): ${error.message}`, true);
   } finally {
@@ -886,6 +895,7 @@ async function chooseBatchDirectoryAndRun() {
   try {
     const directory = await window.showDirectoryPicker({ mode: 'readwrite' });
     pendingBatchDirectory = directory;
+    ui.progressCloseActions.hidden = true;
     ui.progressFloat.hidden = false;
     ui.progressFloat.classList.remove('error');
     ui.progressMessage.textContent = `Os arquivos serão salvos na pasta “${directory.name}”.`;
@@ -934,6 +944,7 @@ ui.clearAll.addEventListener('click', () => {
   ui.pdfInput.value = '';
   ui.xmlInput.value = '';
   ui.batchConfirmActions.hidden = true;
+  ui.progressCloseActions.hidden = true;
   ui.progressFloat.hidden = true;
   updateBatchQueue();
   setStatus('Trabalho cancelado e tela limpa. Escolha novos arquivos para começar.');
@@ -979,6 +990,10 @@ ui.batchCancel.addEventListener('click', () => {
   ui.batchConfirmActions.hidden = true;
   ui.progressFloat.hidden = true;
   setStatus('Conversão cancelada. A fila foi limpa e está pronta para novos arquivos.');
+});
+ui.progressClose.addEventListener('click', () => {
+  ui.progressCloseActions.hidden = true;
+  ui.progressFloat.hidden = true;
 });
 ['dragenter', 'dragover'].forEach((name) => ui.batchConvert.addEventListener(name, (event) => {
   event.preventDefault();
