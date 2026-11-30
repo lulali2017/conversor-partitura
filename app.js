@@ -7,6 +7,7 @@ const $ = (selector) => document.querySelector(selector);
 const ui = {
   pdfInput: $('#pdf-input'), xmlInput: $('#xml-input'), pdfPages: $('#pdf-pages'),
   convert: $('#convert'), correct: $('#correct'), download: $('#download'), status: $('#status'), score: $('#score'),
+  batchConvert: $('#batch-convert'), batchInput: $('#batch-input'),
   play: $('#play'), stop: $('#stop'),
   fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
   metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
@@ -19,7 +20,9 @@ const ui = {
   progressFloat: $('#progress-float'), progressMessage: $('#progress-message'),
   progressPercent: $('#progress-percent'), progressEta: $('#progress-eta'), progressBar: $('#progress-bar'),
   progressDrag: $('#progress-drag'),
-  xmlDialog: $('#xml-dialog'), xmlEditor: $('#xml-editor'),
+  xmlDialog: $('#xml-dialog'), selectedNote: $('#selected-note'), noteStep: $('#note-step'),
+  noteAlter: $('#note-alter'), noteOctave: $('#note-octave'), noteType: $('#note-type'),
+  noteDown: $('#note-down'), noteUp: $('#note-up'),
   cancelCorrection: $('#cancel-correction'), applyCorrection: $('#apply-correction'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
@@ -47,6 +50,9 @@ let loadedScore = null;
 let scoreBaseTempo = 120;
 let metronomeBeatsPerBar = 4;
 let lastScoreBeatKey = '';
+let correctionMode = false;
+let correctionDocument = null;
+let correctionNote = null;
 
 function setStatus(message, error = false, progress = null, complete = false) {
   ui.status.textContent = message;
@@ -162,6 +168,7 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
     else stopAutoScroll();
   });
   alphaTabApi.playerPositionChanged.on((event) => syncScoreMetronome(event.currentTick));
+  alphaTabApi.beatMouseDown.on((beat) => selectBeatForCorrection(beat));
   alphaTabApi.load(bytes);
 }
 
@@ -652,20 +659,137 @@ function downloadMusicXml() {
 
 function openCorrectionEditor() {
   if (!musicXml) return;
-  ui.xmlEditor.value = musicXml;
+  correctionMode = true;
+  ui.correct.textContent = 'Clique em uma nota';
+  setStatus('Modo de correção: clique na nota que deseja alterar na partitura.');
+}
+
+function selectBeatForCorrection(beat) {
+  if (!correctionMode || !musicXml) return;
+  correctionDocument = new DOMParser().parseFromString(musicXml, 'application/xml');
+  const measures = Array.from(correctionDocument.getElementsByTagName('measure'));
+  const measureIndex = beat.voice?.bar?.masterBar?.index ?? 0;
+  const measure = measures[measureIndex];
+  if (!measure) return;
+  const groups = [];
+  for (const note of Array.from(measure.children).filter((child) => child.localName === 'note')) {
+    if (note.getElementsByTagName('chord').length && groups.length) groups.at(-1).push(note);
+    else groups.push([note]);
+  }
+  const group = groups[Math.min(beat.index ?? 0, groups.length - 1)];
+  correctionNote = group?.find((note) => note.getElementsByTagName('pitch').length) || group?.[0];
+  const pitch = correctionNote?.getElementsByTagName('pitch')[0];
+  if (!correctionNote || !pitch) {
+    setStatus('Este ponto é uma pausa. Selecione uma nota para corrigir.', true);
+    return;
+  }
+  ui.noteStep.value = pitch.getElementsByTagName('step')[0]?.textContent || 'C';
+  ui.noteAlter.value = pitch.getElementsByTagName('alter')[0]?.textContent || '0';
+  ui.noteOctave.value = pitch.getElementsByTagName('octave')[0]?.textContent || '4';
+  ui.noteType.value = correctionNote.getElementsByTagName('type')[0]?.textContent || 'quarter';
+  ui.selectedNote.textContent = `Compasso ${measureIndex + 1}, nota ${(beat.index ?? 0) + 1}`;
   ui.xmlDialog.showModal();
 }
 
+function setPitchFromMidi(midi) {
+  const names = [['C', 0], ['C', 1], ['D', 0], ['D', 1], ['E', 0], ['F', 0], ['F', 1], ['G', 0], ['G', 1], ['A', 0], ['A', 1], ['B', 0]];
+  const safeMidi = Math.min(119, Math.max(12, midi));
+  const [step, alter] = names[safeMidi % 12];
+  ui.noteStep.value = step;
+  ui.noteAlter.value = alter;
+  ui.noteOctave.value = Math.floor(safeMidi / 12) - 1;
+}
+
+function moveSelectedPitch(offset) {
+  const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const midi = (Number(ui.noteOctave.value) + 1) * 12 + semitones[ui.noteStep.value] + Number(ui.noteAlter.value);
+  setPitchFromMidi(midi + offset);
+}
+
+function ensureXmlChild(parent, name) {
+  let child = Array.from(parent.children).find((item) => item.localName === name);
+  if (!child) {
+    child = correctionDocument.createElementNS(parent.namespaceURI, name);
+    parent.append(child);
+  }
+  return child;
+}
+
 function applyCorrection() {
-  const corrected = ui.xmlEditor.value.trim();
-  const documentXml = new DOMParser().parseFromString(corrected, 'application/xml');
-  const invalid = documentXml.querySelector('parsererror') || !documentXml.documentElement?.localName?.startsWith('score-');
-  if (invalid) {
-    setStatus('A correção não foi aplicada porque o MusicXML contém um erro de estrutura.', true);
+  if (!correctionDocument || !correctionNote) return;
+  const pitch = correctionNote.getElementsByTagName('pitch')[0];
+  ensureXmlChild(pitch, 'step').textContent = ui.noteStep.value;
+  let alter = pitch.getElementsByTagName('alter')[0];
+  if (!alter) {
+    alter = correctionDocument.createElementNS(pitch.namespaceURI, 'alter');
+    pitch.insertBefore(alter, pitch.getElementsByTagName('octave')[0] || null);
+  }
+  alter.textContent = ui.noteAlter.value;
+  ensureXmlChild(pitch, 'octave').textContent = ui.noteOctave.value;
+  ensureXmlChild(correctionNote, 'type').textContent = ui.noteType.value;
+  const divisions = Number(correctionDocument.getElementsByTagName('divisions')[0]?.textContent || 480);
+  const durationFactor = { whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25, '32nd': 0.125 };
+  ensureXmlChild(correctionNote, 'duration').textContent = Math.max(1, Math.round(divisions * durationFactor[ui.noteType.value]));
+  const lift = { '-1': 'b', '0': 'N', '1': '#' }[ui.noteAlter.value];
+  const position = guitarPosition({ pitch: `${ui.noteStep.value}${ui.noteOctave.value}`, lift });
+  const technical = correctionNote.getElementsByTagName('technical')[0];
+  if (position && technical) {
+    ensureXmlChild(technical, 'string').textContent = position.string;
+    ensureXmlChild(technical, 'fret').textContent = position.fret;
+  }
+  const corrected = new XMLSerializer().serializeToString(correctionDocument);
+  ui.xmlDialog.close();
+  correctionMode = false;
+  ui.correct.textContent = 'Corrigir';
+  loadMusicXml(corrected, 'partitura-corrigida.musicxml');
+}
+
+async function musicXmlToMxl(xml) {
+  const zip = new JSZip();
+  zip.file('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>');
+  zip.file('score.musicxml', xml);
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+}
+
+async function runSequentialConversion(files) {
+  if (!files.length) return;
+  if (!window.showDirectoryPicker) {
+    setStatus('A escolha de pasta requer Chrome ou Edge atualizado.', true);
     return;
   }
-  ui.xmlDialog.close();
-  loadMusicXml(corrected, 'partitura-corrigida.musicxml');
+  let directory;
+  try {
+    directory = await window.showDirectoryPicker({ mode: 'readwrite' });
+  } catch (error) {
+    if (error.name !== 'AbortError') setStatus(`Não foi possível abrir a pasta: ${error.message}`, true);
+    return;
+  }
+  ui.batchConvert.disabled = true;
+  let completed = 0;
+  try {
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      setStatus(`Sequência ${index + 1} de ${files.length}: preparando ${file.name}…`, false, index / files.length * 100);
+      await renderPdf(file);
+      musicXml = '';
+      await convertPdfToMusicXml();
+      if (!musicXml) throw new Error(`A conversão de ${file.name} não gerou MusicXML.`);
+      const mxl = await musicXmlToMxl(musicXml);
+      const outputName = `${file.name.replace(/\.pdf$/i, '')}.mxl`;
+      const handle = await directory.getFileHandle(outputName, { create: true });
+      const writable = await handle.createWritable();
+      await writable.write(mxl);
+      await writable.close();
+      completed += 1;
+    }
+    setStatus(`${completed} arquivo(s) convertido(s) e salvo(s) na pasta escolhida.`, false, 100, true);
+    window.alert(`Conversão em sequência concluída: ${completed} arquivo(s) salvo(s).`);
+  } catch (error) {
+    setStatus(`A sequência parou após ${completed} arquivo(s): ${error.message}`, true);
+  } finally {
+    ui.batchConvert.disabled = false;
+    ui.batchInput.value = '';
+  }
 }
 
 function bindDropZone(zoneSelector, input, handler) {
@@ -681,8 +805,16 @@ bindDropZone('#xml-drop', ui.xmlInput, async (file) => loadMusicXml(await file.t
 ui.convert.addEventListener('click', convertPdfToMusicXml);
 ui.download.addEventListener('click', downloadMusicXml);
 ui.correct.addEventListener('click', openCorrectionEditor);
-ui.cancelCorrection.addEventListener('click', () => ui.xmlDialog.close());
+ui.cancelCorrection.addEventListener('click', () => {
+  ui.xmlDialog.close();
+  correctionMode = false;
+  ui.correct.textContent = 'Corrigir';
+});
 ui.applyCorrection.addEventListener('click', applyCorrection);
+ui.noteDown.addEventListener('click', () => moveSelectedPitch(-1));
+ui.noteUp.addEventListener('click', () => moveSelectedPitch(1));
+ui.batchConvert.addEventListener('click', () => ui.batchInput.click());
+ui.batchInput.addEventListener('change', () => runSequentialConversion(Array.from(ui.batchInput.files)));
 function stopMetronome() {
   if (metronomeTimer) window.clearInterval(metronomeTimer);
   metronomeTimer = null;
