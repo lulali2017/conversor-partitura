@@ -6,7 +6,7 @@ ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/di
 const $ = (selector) => document.querySelector(selector);
 const ui = {
   pdfInput: $('#pdf-input'), xmlInput: $('#xml-input'), pdfPages: $('#pdf-pages'),
-  convert: $('#convert'), correct: $('#correct'), download: $('#download'), status: $('#status'), score: $('#score'),
+  convert: $('#convert'), correct: $('#correct'), download: $('#download'), clearAll: $('#clear-all'), status: $('#status'), score: $('#score'),
   batchConvert: $('#batch-convert'), batchInput: $('#batch-input'),
   batchQueue: $('#batch-queue'), batchFiles: $('#batch-files'),
   play: $('#play'), stop: $('#stop'),
@@ -152,6 +152,7 @@ function joinUrl(base, file) {
 }
 
 async function renderPdf(file) {
+  if (!batchRunning) batchCancellationRequested = false;
   setStatus('Lendo PDF…', false, 2);
   ui.convert.disabled = true;
   ui.pdfPages.replaceChildren();
@@ -678,17 +679,20 @@ async function convertPdfToMusicXml() {
     const segmentation = await segmentCanvas(pageCanvases[0], (done, total) => {
       setStatus(`Analisando símbolos e pautas: ${done} de ${total} blocos…`, false, 35 + done / total * 20);
     });
+    if (batchCancellationRequested) return;
     paintSegmentation(pageCanvases[0], segmentation);
     const staffGroups = detectStaffGroups(segmentation);
     staffContexts = await encodeStaffGroups(segmentation, staffGroups, (done, total) => {
       setStatus(`Codificando pautas: ${done} de ${total}…`, false, 55 + done / total * 15);
     });
+    if (batchCancellationRequested) return;
     decodedStaffs = [];
     for (let staffIndex = 0; staffIndex < staffContexts.length; staffIndex += 1) {
       const decoded = await decodeStaff(staffContexts[staffIndex], (done, total) => {
         const staffProgress = (staffIndex + Math.min(1, done / total)) / staffContexts.length;
         setStatus(`Decodificando pauta ${staffIndex + 1} de ${staffContexts.length}: token ${done} de até ${total}…`, false, 70 + staffProgress * 28);
       });
+      if (batchCancellationRequested) return;
       decodedStaffs.push(decoded);
     }
     paintStaffGroups(pageCanvases[0], staffGroups);
@@ -710,7 +714,7 @@ async function convertPdfToMusicXml() {
       true
     );
   } finally {
-    ui.convert.disabled = ui.convert.dataset.done === 'true';
+    ui.convert.disabled = batchCancellationRequested || ui.convert.dataset.done === 'true';
   }
 }
 
@@ -906,6 +910,34 @@ bindDropZone('#pdf-drop', ui.pdfInput, (file) => renderPdf(file).catch((error) =
 bindDropZone('#xml-drop', ui.xmlInput, async (file) => loadMusicXml(await file.text(), file.name));
 ui.convert.addEventListener('click', convertPdfToMusicXml);
 ui.download.addEventListener('click', downloadMusicXml);
+ui.clearAll.addEventListener('click', () => {
+  batchCancellationRequested = true;
+  pendingBatchFiles = [];
+  pendingBatchDirectory = null;
+  activeBatchFile = null;
+  musicXml = '';
+  loadedScore = null;
+  decodedStaffs = [];
+  staffContexts = [];
+  pageCanvases = [];
+  disposeScore();
+  ui.pdfPages.innerHTML = '<div class="empty">A prévia do PDF aparecerá aqui.</div>';
+  ui.score.innerHTML = '<div class="empty">A partitura e a tablatura aparecerão aqui.</div>';
+  ui.convert.disabled = true;
+  ui.convert.dataset.done = '';
+  ui.convert.textContent = 'Conversão';
+  ui.correct.disabled = true;
+  ui.download.disabled = true;
+  ui.play.disabled = true;
+  ui.stop.disabled = true;
+  ui.batchInput.value = '';
+  ui.pdfInput.value = '';
+  ui.xmlInput.value = '';
+  ui.batchConfirmActions.hidden = true;
+  ui.progressFloat.hidden = true;
+  updateBatchQueue();
+  setStatus('Trabalho cancelado e tela limpa. Escolha novos arquivos para começar.');
+});
 ui.correct.addEventListener('click', openCorrectionEditor);
 ui.cancelCorrection.addEventListener('click', () => {
   ui.xmlDialog.close();
