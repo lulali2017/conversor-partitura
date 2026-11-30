@@ -13,6 +13,8 @@ const ui = {
   metroPitch: $('#metro-pitch'), metroVolume: $('#metro-volume'), metroLight: $('#metro-light'),
   notesVolume: $('#notes-volume'),
   themeToggle: $('#theme-toggle'), zoomOut: $('#zoom-out'), zoomReset: $('#zoom-reset'), zoomIn: $('#zoom-in'),
+  autoScroll: $('#auto-scroll'), scrollSpeed: $('#scroll-speed'), floatCollapse: $('#float-collapse'),
+  metroStart: $('#metro-start'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
 
@@ -30,6 +32,9 @@ let metronomeBeat = 0;
 let audioContext = null;
 let isPlayerPlaying = false;
 let scoreZoom = 100;
+let scrollFrame = null;
+let lastScrollTime = 0;
+let metronomeManual = false;
 
 function setStatus(message, error = false) {
   ui.status.textContent = message;
@@ -68,6 +73,7 @@ async function renderPdf(file) {
 function disposeScore() {
   isPlayerPlaying = false;
   stopMetronome();
+  stopAutoScroll();
   alphaTabApi?.destroy();
   alphaTabApi = null;
   ui.score.replaceChildren();
@@ -112,8 +118,10 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
   alphaTabApi.playerStateChanged.on((event) => {
     isPlayerPlaying = event.state === alphaTab.synth.PlayerState.Playing;
     ui.play.textContent = isPlayerPlaying ? '❚❚ Pausar' : '▶ Tocar';
-    if (isPlayerPlaying) startMetronome();
+    if (isPlayerPlaying || metronomeManual) startMetronome();
     else stopMetronome();
+    if (isPlayerPlaying) startAutoScroll();
+    else stopAutoScroll();
   });
   alphaTabApi.load(bytes);
 }
@@ -646,12 +654,36 @@ function metronomeTick() {
 
 function startMetronome() {
   stopMetronome();
-  if (!isPlayerPlaying || ui.metroMode.value === 'off') return;
+  if ((!isPlayerPlaying && !metronomeManual) || ui.metroMode.value === 'off') return;
   metronomeBeat = 0;
   metronomeTick();
   const bpm = Math.min(240, Math.max(30, Number(ui.metroBpm.value) || 65));
   ui.metroBpm.value = bpm;
   metronomeTimer = window.setInterval(metronomeTick, 60000 / bpm);
+}
+
+function stopAutoScroll() {
+  if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
+  scrollFrame = null;
+  lastScrollTime = 0;
+}
+
+function autoScrollStep(time) {
+  if (!isPlayerPlaying || !ui.autoScroll.checked) {
+    stopAutoScroll();
+    return;
+  }
+  if (lastScrollTime) {
+    const pixelsPerSecond = Number(ui.scrollSpeed.value);
+    window.scrollBy(0, pixelsPerSecond * (time - lastScrollTime) / 1000);
+  }
+  lastScrollTime = time;
+  scrollFrame = window.requestAnimationFrame(autoScrollStep);
+}
+
+function startAutoScroll() {
+  stopAutoScroll();
+  if (isPlayerPlaying && ui.autoScroll.checked) scrollFrame = window.requestAnimationFrame(autoScrollStep);
 }
 
 ui.play.addEventListener('click', () => {
@@ -679,9 +711,24 @@ ui.metroMode.addEventListener('change', () => {
   }
   startMetronome();
 });
+ui.metroStart.addEventListener('click', () => {
+  metronomeManual = !metronomeManual;
+  if (metronomeManual && ui.metroMode.value === 'off') ui.metroMode.value = 'visual';
+  ui.metroStart.textContent = metronomeManual ? '■ Metrônomo' : '▶ Metrônomo';
+  if (metronomeManual) startMetronome();
+  else if (isPlayerPlaying) startMetronome();
+  else stopMetronome();
+});
 ui.metroBpm.addEventListener('input', startMetronome);
 ui.notesVolume.addEventListener('input', () => {
   if (alphaTabApi) alphaTabApi.masterVolume = Number(ui.notesVolume.value) / 100;
+});
+ui.autoScroll.addEventListener('change', startAutoScroll);
+ui.floatCollapse.addEventListener('click', () => {
+  const panel = ui.floatCollapse.closest('.metronome-toolbar');
+  const minimized = panel.classList.toggle('minimized');
+  ui.floatCollapse.textContent = minimized ? '＋' : '−';
+  ui.floatCollapse.title = minimized ? 'Abrir painel' : 'Recolher painel';
 });
 
 function setScoreZoom(value) {

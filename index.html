@@ -57,6 +57,10 @@
     .metronome-toolbar select,.metronome-toolbar input[type="number"] { border:1px solid #8d99ad; border-radius:7px; padding:.35rem; background:#fff; color:#111827; color-scheme:light; }
     .metronome-toolbar option { background:#fff; color:#111827; }
     .metronome-toolbar input[type="range"] { width:82px; accent-color:#1e8669; }
+    .float-title { font-weight:900; }
+    .float-collapse { margin-left:auto; padding:.35rem .55rem; color:#fff; background:#253453; }
+    .metronome-toolbar.minimized { width:auto; }
+    .metronome-toolbar.minimized label,.metronome-toolbar.minimized .float-title,.metronome-toolbar.minimized .metro-action { display:none; }
     .metro-light { width:15px; height:15px; border-radius:50%; background:#9aa3b5; box-shadow:0 0 0 3px #d9dde5; transition:background .06s,transform .06s; }
     .metro-light.active { background:#24c99a; transform:scale(1.22); }
     #score { min-height:480px; padding:16px; overflow:auto; }
@@ -98,16 +102,21 @@
         <div class="score-side">
           <div class="score-toolbar" aria-label="Controles do player">
             <button id="play" disabled>▶ Tocar</button><button id="stop" class="secondary" disabled>■ Parar</button>
-            <label for="speed">Velocidade <span id="speed-value">100%</span></label><input id="speed" type="range" min="50" max="150" value="100" step="5" disabled>
+            <label for="speed">Velocidade da música <span id="speed-value">100%</span></label><input id="speed" type="range" min="50" max="150" value="100" step="5" disabled>
           </div>
           <div class="metronome-toolbar" aria-label="Controles do metrônomo">
             <span id="metro-light" class="metro-light" aria-hidden="true"></span>
+            <span class="float-title">Modo tocar</span>
             <label>Metrônomo <select id="metro-mode"><option value="off">Desligado</option><option value="visual">Só imagem</option><option value="sound">Som + imagem</option></select></label>
-            <label>BPM <input id="metro-bpm" type="number" min="30" max="240" value="65"></label>
+            <label>BPM do metrônomo <input id="metro-bpm" type="number" min="30" max="240" value="65"></label>
             <label>Som <select id="metro-sound"><option value="wood">Madeira</option><option value="click">Clique</option><option value="bell">Sino</option></select></label>
             <label>Altura <select id="metro-pitch"><option value="440">Grave</option><option value="880" selected>Média</option><option value="1320">Aguda</option></select></label>
             <label>Metrônomo <input id="metro-volume" type="range" min="0" max="100" value="65"></label>
             <label>Notas <input id="notes-volume" type="range" min="0" max="100" value="80"></label>
+            <button id="metro-start" class="metro-action" type="button">▶ Metrônomo</button>
+            <label><input id="auto-scroll" type="checkbox"> Rolar partitura</label>
+            <label>Rolagem <input id="scroll-speed" type="range" min="10" max="100" value="35" step="5"></label>
+            <button id="float-collapse" class="float-collapse" type="button" title="Recolher painel">−</button>
           </div>
           <div id="score"><div class="empty">A partitura e a tablatura aparecerão aqui.</div></div>
         </div>
