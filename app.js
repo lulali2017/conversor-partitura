@@ -15,6 +15,8 @@ const ui = {
   themeToggle: $('#theme-toggle'), zoomOut: $('#zoom-out'), zoomReset: $('#zoom-reset'), zoomIn: $('#zoom-in'),
   autoScroll: $('#auto-scroll'), scrollSpeed: $('#scroll-speed'), floatCollapse: $('#float-collapse'),
   metroStart: $('#metro-start'),
+  progressFloat: $('#progress-float'), progressMessage: $('#progress-message'),
+  progressPercent: $('#progress-percent'), progressEta: $('#progress-eta'), progressBar: $('#progress-bar'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
 
@@ -35,10 +37,32 @@ let scoreZoom = 100;
 let scrollFrame = null;
 let lastScrollTime = 0;
 let metronomeManual = false;
+let progressStartedAt = 0;
+let progressHideTimer = null;
 
-function setStatus(message, error = false) {
+function setStatus(message, error = false, progress = null, complete = false) {
   ui.status.textContent = message;
   ui.status.classList.toggle('error', error);
+  if (progress === null && !error && !complete) return;
+  window.clearTimeout(progressHideTimer);
+  ui.progressFloat.hidden = false;
+  ui.progressMessage.textContent = message;
+  if (!progressStartedAt || progress <= 2) progressStartedAt = performance.now();
+  const percent = complete ? 100 : Math.min(99, Math.max(0, Number(progress) || 0));
+  ui.progressPercent.textContent = `${Math.round(percent)}%`;
+  ui.progressBar.style.width = `${percent}%`;
+  if (error) {
+    ui.progressEta.textContent = 'Verifique a mensagem';
+  } else if (complete) {
+    ui.progressEta.textContent = 'Concluído';
+    progressHideTimer = window.setTimeout(() => { ui.progressFloat.hidden = true; }, 1400);
+  } else if (percent >= 3) {
+    const elapsed = (performance.now() - progressStartedAt) / 1000;
+    const remaining = Math.max(1, Math.round(elapsed * (100 - percent) / percent));
+    ui.progressEta.textContent = `Cerca de ${remaining}s restantes`;
+  } else {
+    ui.progressEta.textContent = 'Calculando tempo…';
+  }
 }
 
 function joinUrl(base, file) {
@@ -46,7 +70,7 @@ function joinUrl(base, file) {
 }
 
 async function renderPdf(file) {
-  setStatus('Lendo PDF…');
+  setStatus('Lendo PDF…', false, 2);
   ui.convert.disabled = true;
   ui.pdfPages.replaceChildren();
   pageCanvases = [];
@@ -55,7 +79,7 @@ async function renderPdf(file) {
   ui.convert.textContent = 'Analisar PDF';
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-    setStatus(`Renderizando página ${pageNumber} de ${pdf.numPages}…`);
+    setStatus(`Renderizando página ${pageNumber} de ${pdf.numPages}…`, false, 5 + (pageNumber - 1) / pdf.numPages * 90);
     const page = await pdf.getPage(pageNumber);
     const viewport = page.getViewport({ scale: 2.25 });
     const canvas = document.createElement('canvas');
@@ -67,7 +91,7 @@ async function renderPdf(file) {
     pageCanvases.push(canvas);
   }
   ui.convert.disabled = false;
-  setStatus(`${pdf.numPages} página(s) pronta(s)`);
+  setStatus(`${pdf.numPages} página(s) pronta(s)`, false, 100, true);
 }
 
 function disposeScore() {
@@ -113,7 +137,7 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
     ui.play.disabled = false;
     ui.stop.disabled = false;
     ui.speed.disabled = false;
-    setStatus(`${filename} carregado`);
+    setStatus(`${filename} carregado`, false, 100, true);
   });
   alphaTabApi.playerStateChanged.on((event) => {
     isPlayerPlaying = event.state === alphaTab.synth.PlayerState.Playing;
@@ -138,7 +162,7 @@ async function loadHomrSessions() {
   };
   const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
   const options = { executionProviders, graphOptimizationLevel: 'all' };
-  setStatus(`Carregando modelos (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
+  setStatus(`Carregando modelos (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`, false, 5);
   const [segnet, encoder, decoder, staffRelations, staffPieces, numbers] = await Promise.all([
     ort.InferenceSession.create(urls.segnet, options),
     ort.InferenceSession.create(urls.encoder, options),
@@ -154,7 +178,7 @@ async function loadSegnet() {
   if (segnetSession) return segnetSession;
   const url = joinUrl(ui.modelBase.value.trim(), ui.segnetName.value.trim());
   const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
-  setStatus(`Carregando segmentação (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
+  setStatus(`Carregando segmentação (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`, false, 12);
   segnetSession = await ort.InferenceSession.create(url, {
     executionProviders,
     graphOptimizationLevel: 'all'
@@ -305,7 +329,7 @@ async function loadEncoder() {
   if (encoderSession) return encoderSession;
   const url = joinUrl(ui.modelBase.value.trim(), ui.encoderName.value.trim());
   const executionProviders = navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
-  setStatus(`Carregando encoder (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`);
+  setStatus(`Carregando encoder (${navigator.gpu ? 'WebGPU/WASM' : 'WASM'})…`, false, 25);
   encoderSession = await ort.InferenceSession.create(url, {
     executionProviders,
     graphOptimizationLevel: 'all'
@@ -369,7 +393,7 @@ async function loadDecoderResources() {
     // O decoder HOMR usa SkipLayerNormalization com formas dinâmicas. O kernel
     // WebGPU do ORT Web 1.21 falha nessa combinação; WASM é a rota compatível.
     const executionProviders = ['wasm'];
-    setStatus('Carregando decoder (WASM compatível)…');
+    setStatus('Carregando decoder (WASM compatível)…', false, 35);
     decoderSession = await ort.InferenceSession.create(url, {
       executionProviders,
       graphOptimizationLevel: 'all'
@@ -562,17 +586,18 @@ async function convertPdfToMusicXml() {
   ui.convert.disabled = true;
   try {
     const segmentation = await segmentCanvas(pageCanvases[0], (done, total) => {
-      setStatus(`Analisando símbolos e pautas: ${done} de ${total} blocos…`);
+      setStatus(`Analisando símbolos e pautas: ${done} de ${total} blocos…`, false, 35 + done / total * 20);
     });
     paintSegmentation(pageCanvases[0], segmentation);
     const staffGroups = detectStaffGroups(segmentation);
     staffContexts = await encodeStaffGroups(segmentation, staffGroups, (done, total) => {
-      setStatus(`Codificando pautas: ${done} de ${total}…`);
+      setStatus(`Codificando pautas: ${done} de ${total}…`, false, 55 + done / total * 15);
     });
     decodedStaffs = [];
     for (let staffIndex = 0; staffIndex < staffContexts.length; staffIndex += 1) {
       const decoded = await decodeStaff(staffContexts[staffIndex], (done, total) => {
-        setStatus(`Decodificando pauta ${staffIndex + 1} de ${staffContexts.length}: token ${done} de até ${total}…`);
+        const staffProgress = (staffIndex + Math.min(1, done / total)) / staffContexts.length;
+        setStatus(`Decodificando pauta ${staffIndex + 1} de ${staffContexts.length}: token ${done} de até ${total}…`, false, 70 + staffProgress * 28);
       });
       decodedStaffs.push(decoded);
     }
@@ -584,7 +609,7 @@ async function convertPdfToMusicXml() {
     ui.convert.dataset.done = 'true';
     ui.convert.textContent = 'Conversão experimental pronta';
     const totalSymbols = decodedStaffs.reduce((sum, staff) => sum + staff.length, 0);
-    setStatus(`${decodedStaffs.length} pauta(s) decodificada(s), ${totalSymbols} símbolo(s); MusicXML experimental gerado.`);
+    setStatus(`${decodedStaffs.length} pauta(s) decodificada(s), ${totalSymbols} símbolo(s); MusicXML experimental gerado.`, false, 100, true);
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);

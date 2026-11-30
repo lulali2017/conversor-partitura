@@ -63,6 +63,12 @@
     .metronome-toolbar.minimized label,.metronome-toolbar.minimized .float-title,.metronome-toolbar.minimized .metro-action { display:none; }
     .metro-light { width:15px; height:15px; border-radius:50%; background:#9aa3b5; box-shadow:0 0 0 3px #d9dde5; transition:background .06s,transform .06s; }
     .metro-light.active { background:#24c99a; transform:scale(1.22); }
+    .progress-float { position:fixed; left:18px; bottom:18px; z-index:25; width:min(390px,calc(100vw - 36px)); padding:14px; border:1px solid var(--line); border-radius:14px; background:color-mix(in srgb,var(--panel) 96%,transparent); color:var(--text); box-shadow:0 14px 38px #0007; backdrop-filter:blur(9px); }
+    .progress-float[hidden] { display:none; }
+    .progress-message { font-size:.86rem; line-height:1.35; }
+    .progress-meta { display:flex; justify-content:space-between; margin-top:8px; color:var(--muted); font-size:.72rem; }
+    .progress-track { height:8px; margin-top:7px; overflow:hidden; border-radius:999px; background:#53617a55; }
+    .progress-bar { height:100%; width:0; border-radius:inherit; background:linear-gradient(90deg,var(--brand2),var(--brand)); transition:width .25s; }
     #score { min-height:480px; padding:16px; overflow:auto; }
     .model-config { padding:18px 20px; display:grid; gap:12px; }
     .model-config summary { cursor:pointer; font-weight:800; }
@@ -135,6 +141,8 @@
       </details>
     </section>
   </main>
+
+  <aside id="progress-float" class="progress-float" hidden aria-live="polite"><div id="progress-message" class="progress-message">Preparando…</div><div class="progress-meta"><span id="progress-percent">0%</span><span id="progress-eta">Calculando tempo…</span></div><div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div></aside>
 
   <footer class="shell">Projeto público sob <a href="LICENSE">AGPL-3.0</a>. O motor OMR é baseado no projeto open-source <a href="https://github.com/liebharc/homr" rel="noreferrer">HOMR</a>, de Christoph Liebhauser e contribuidores. Visualização por <a href="https://www.alphatab.net/" rel="noreferrer">alphaTab</a>.</footer>
 
