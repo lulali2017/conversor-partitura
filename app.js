@@ -9,6 +9,9 @@ const ui = {
   convert: $('#convert'), download: $('#download'), status: $('#status'), score: $('#score'),
   play: $('#play'), stop: $('#stop'), speed: $('#speed'), speedValue: $('#speed-value'),
   fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
+  metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
+  metroPitch: $('#metro-pitch'), metroVolume: $('#metro-volume'), metroLight: $('#metro-light'),
+  notesVolume: $('#notes-volume'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
 
@@ -21,6 +24,10 @@ let staffContexts = [];
 let decoderSession = null;
 let homrVocabulary = null;
 let decodedStaffs = [];
+let metronomeTimer = null;
+let metronomeBeat = 0;
+let audioContext = null;
+let isPlayerPlaying = false;
 
 function setStatus(message, error = false) {
   ui.status.textContent = message;
@@ -57,6 +64,8 @@ async function renderPdf(file) {
 }
 
 function disposeScore() {
+  isPlayerPlaying = false;
+  stopMetronome();
   alphaTabApi?.destroy();
   alphaTabApi = null;
   ui.score.replaceChildren();
@@ -90,6 +99,8 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
       }
     }
     alphaTabApi.render();
+    alphaTabApi.masterVolume = Number(ui.notesVolume.value) / 100;
+    alphaTabApi.metronomeVolume = 0;
     ui.download.disabled = false;
     ui.play.disabled = false;
     ui.stop.disabled = false;
@@ -97,7 +108,10 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
     setStatus(`${filename} carregado`);
   });
   alphaTabApi.playerStateChanged.on((event) => {
-    ui.play.textContent = event.state === alphaTab.synth.PlayerState.Playing ? '❚❚ Pausar' : '▶ Tocar';
+    isPlayerPlaying = event.state === alphaTab.synth.PlayerState.Playing;
+    ui.play.textContent = isPlayerPlaying ? '❚❚ Pausar' : '▶ Tocar';
+    if (isPlayerPlaying) startMetronome();
+    else stopMetronome();
   });
   alphaTabApi.load(bytes);
 }
@@ -597,7 +611,54 @@ bindDropZone('#pdf-drop', ui.pdfInput, (file) => renderPdf(file).catch((error) =
 bindDropZone('#xml-drop', ui.xmlInput, async (file) => loadMusicXml(await file.text(), file.name));
 ui.convert.addEventListener('click', convertPdfToMusicXml);
 ui.download.addEventListener('click', downloadMusicXml);
-ui.play.addEventListener('click', () => alphaTabApi?.playPause());
+function stopMetronome() {
+  if (metronomeTimer) window.clearInterval(metronomeTimer);
+  metronomeTimer = null;
+  ui.metroLight.classList.remove('active');
+}
+
+function metronomeTick() {
+  if (ui.metroMode.value === 'off') return;
+  ui.metroLight.classList.add('active');
+  window.setTimeout(() => ui.metroLight.classList.remove('active'), 90);
+
+  if (ui.metroMode.value === 'sound') {
+    audioContext ||= new AudioContext();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const types = { wood: 'square', click: 'sine', bell: 'triangle' };
+    oscillator.type = types[ui.metroSound.value] || 'square';
+    const accent = metronomeBeat % 4 === 0 ? 1.25 : 1;
+    oscillator.frequency.value = Number(ui.metroPitch.value) * accent;
+    const now = audioContext.currentTime;
+    const volume = Number(ui.metroVolume.value) / 100;
+    const duration = ui.metroSound.value === 'bell' ? 0.11 : 0.045;
+    gain.gain.setValueAtTime(Math.max(0.0001, volume * 0.22), now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.12);
+  }
+  metronomeBeat += 1;
+}
+
+function startMetronome() {
+  stopMetronome();
+  if (!isPlayerPlaying || ui.metroMode.value === 'off') return;
+  metronomeBeat = 0;
+  metronomeTick();
+  const bpm = Math.min(240, Math.max(30, Number(ui.metroBpm.value) || 65));
+  ui.metroBpm.value = bpm;
+  metronomeTimer = window.setInterval(metronomeTick, 60000 / bpm);
+}
+
+ui.play.addEventListener('click', () => {
+  if (ui.metroMode.value === 'sound') {
+    audioContext ||= new AudioContext();
+    audioContext.resume?.();
+  }
+  alphaTabApi?.playPause();
+});
 ui.stop.addEventListener('click', () => alphaTabApi?.stop());
 ui.fingeringMode.addEventListener('change', () => {
   ui.fingeringLabel.textContent = ui.fingeringMode.checked ? 'Posição da mão' : 'Menor casa';
@@ -608,4 +669,15 @@ ui.fingeringMode.addEventListener('change', () => {
 ui.speed.addEventListener('input', () => {
   ui.speedValue.textContent = `${ui.speed.value}%`;
   if (alphaTabApi) alphaTabApi.playbackSpeed = Number(ui.speed.value) / 100;
+});
+ui.metroMode.addEventListener('change', () => {
+  if (ui.metroMode.value === 'sound') {
+    audioContext ||= new AudioContext();
+    audioContext.resume?.();
+  }
+  startMetronome();
+});
+ui.metroBpm.addEventListener('input', startMetronome);
+ui.notesVolume.addEventListener('input', () => {
+  if (alphaTabApi) alphaTabApi.masterVolume = Number(ui.notesVolume.value) / 100;
 });

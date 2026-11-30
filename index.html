@@ -45,6 +45,12 @@
     .score-toolbar button { padding:.52rem .72rem; }
     .score-toolbar label { font-size:.78rem; font-weight:700; margin-left:auto; }
     .score-toolbar input { width:110px; accent-color:#1e8669; }
+    .metronome-toolbar { position:fixed; right:18px; bottom:18px; z-index:20; width:min(620px,calc(100vw - 36px)); padding:12px; background:#f3f4f7f2; display:flex; align-items:center; flex-wrap:wrap; gap:10px; border:1px solid #aeb5c3; border-radius:14px; color:#182033; font-size:.76rem; box-shadow:0 14px 38px #0007; backdrop-filter:blur(9px); }
+    .metronome-toolbar label { display:flex; align-items:center; gap:5px; font-weight:700; }
+    .metronome-toolbar select,.metronome-toolbar input[type="number"] { border:1px solid #aeb5c3; border-radius:7px; padding:.35rem; background:#fff; }
+    .metronome-toolbar input[type="range"] { width:82px; accent-color:#1e8669; }
+    .metro-light { width:15px; height:15px; border-radius:50%; background:#9aa3b5; box-shadow:0 0 0 3px #d9dde5; transition:background .06s,transform .06s; }
+    .metro-light.active { background:#24c99a; transform:scale(1.22); }
     #score { min-height:480px; padding:16px; overflow:auto; }
     .model-config { padding:18px 20px; display:grid; gap:12px; }
     .model-config summary { cursor:pointer; font-weight:800; }
@@ -54,7 +60,7 @@
     .note { color:var(--muted); font-size:.84rem; line-height:1.5; margin:0; }
     footer { padding:24px 0 40px; color:var(--muted); font-size:.84rem; line-height:1.6; }
     footer a { color:var(--brand); }
-    @media (max-width:820px) { .upload-grid,.workspace { grid-template-columns:1fr; } .preview { border-right:0; border-bottom:1px solid var(--line); } .field { grid-template-columns:1fr; gap:4px; } }
+    @media (max-width:820px) { .upload-grid,.workspace { grid-template-columns:1fr; } .preview { border-right:0; border-bottom:1px solid var(--line); } .field { grid-template-columns:1fr; gap:4px; } .metronome-toolbar { right:10px; bottom:10px; width:calc(100vw - 20px); max-height:42vh; overflow:auto; } }
   </style>
 </head>
 <body>
@@ -85,6 +91,15 @@
           <div class="score-toolbar" aria-label="Controles do player">
             <button id="play" disabled>▶ Tocar</button><button id="stop" class="secondary" disabled>■ Parar</button>
             <label for="speed">Velocidade <span id="speed-value">100%</span></label><input id="speed" type="range" min="50" max="150" value="100" step="5" disabled>
+          </div>
+          <div class="metronome-toolbar" aria-label="Controles do metrônomo">
+            <span id="metro-light" class="metro-light" aria-hidden="true"></span>
+            <label>Metrônomo <select id="metro-mode"><option value="off">Desligado</option><option value="visual">Só imagem</option><option value="sound">Som + imagem</option></select></label>
+            <label>BPM <input id="metro-bpm" type="number" min="30" max="240" value="65"></label>
+            <label>Som <select id="metro-sound"><option value="wood">Madeira</option><option value="click">Clique</option><option value="bell">Sino</option></select></label>
+            <label>Altura <select id="metro-pitch"><option value="440">Grave</option><option value="880" selected>Média</option><option value="1320">Aguda</option></select></label>
+            <label>Metrônomo <input id="metro-volume" type="range" min="0" max="100" value="65"></label>
+            <label>Notas <input id="notes-volume" type="range" min="0" max="100" value="80"></label>
           </div>
           <div id="score"><div class="empty">A partitura e a tablatura aparecerão aqui.</div></div>
         </div>
