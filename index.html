@@ -24,7 +24,7 @@
     .panel { background:color-mix(in srgb,var(--panel) 94%,transparent); border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 18px 60px #0004; }
     .panel-head { padding:18px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
     .panel-head h2 { font-size:1rem; margin:0; }
-    .upload-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px; }
+    .upload-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; padding:12px; }
     .drop { min-height:82px; display:grid; place-items:center; text-align:center; border:1px dashed #496080; border-radius:13px; padding:10px; cursor:pointer; transition:.2s; background:#0d1529; }
     .drop:hover,.drop.drag { border-color:var(--brand); background:#102238; transform:translateY(-1px); }
     body.light .drop { background:#f7f9fc; }
@@ -32,6 +32,8 @@
     .drop strong { display:inline; margin-left:.45rem; }
     .drop span { color:var(--muted); font-size:.88rem; }
     .drop input { position:absolute; width:1px; height:1px; opacity:0; }
+    button.drop { width:100%; color:var(--text); font-weight:400; background:#0d1529; }
+    body.light button.drop { color:var(--text); background:#f7f9fc; }
     .icon { font-size:1.25rem; vertical-align:middle; }
     .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
     .fingering-toggle { display:flex; align-items:center; gap:8px; padding:.55rem .75rem; border:1px solid var(--line); border-radius:10px; color:var(--muted); font-size:.8rem; font-weight:700; cursor:pointer; }
@@ -123,11 +125,12 @@
       <div class="upload-grid">
         <label class="drop" id="pdf-drop"><input id="pdf-input" type="file" accept="application/pdf,.pdf"><span><b class="icon">▤</b><strong>Abrir partitura em PDF</strong><span>Clique ou arraste o arquivo aqui</span></span></label>
         <label class="drop" id="xml-drop"><input id="xml-input" type="file" accept="application/vnd.recordare.musicxml+xml,application/xml,text/xml,.musicxml,.xml"><span><b class="icon">♫</b><strong>Abrir MusicXML existente</strong><span>Visualize e toque imediatamente</span></span></label>
+        <button id="batch-convert" class="drop" type="button"><span><b class="icon">▤▤</b><strong>Converter vários PDFs</strong><span>Modo sequencial com pasta de destino</span></span></button><input id="batch-input" type="file" accept="application/pdf,.pdf" multiple hidden>
       </div>
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><label class="fingering-toggle" for="fingering-mode"><input id="fingering-mode" type="checkbox" checked role="switch"><span id="fingering-label">Posição da mão</span></label><button id="convert" disabled>Conversão</button><button id="batch-convert" class="secondary">Conversão em sequência</button><input id="batch-input" type="file" accept="application/pdf,.pdf" multiple hidden><button id="correct" class="secondary" disabled>Corrigir</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
+      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><label class="fingering-toggle" for="fingering-mode"><input id="fingering-mode" type="checkbox" checked role="switch"><span id="fingering-label">Posição da mão</span></label><button id="convert" disabled>Conversão</button><button id="correct" class="secondary" disabled>Corrigir</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
       <div class="workspace">
         <div class="preview"><div id="pdf-pages"><div class="empty">As páginas do PDF aparecerão aqui.</div></div></div>
         <div class="score-side">
