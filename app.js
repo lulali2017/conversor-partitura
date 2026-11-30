@@ -425,9 +425,20 @@ function symbolsToMusicXml(staffs) {
   let measure = '';
   let measureDuration = 0;
   const measures = [];
+  const restXml = (duration, type) => `<note><rest/><duration>${duration}</duration><voice>1</voice><type>${type}</type><staff>1</staff></note>`;
+  const padMeasure = (remaining) => {
+    const values = [[1920, 'whole'], [960, 'half'], [480, 'quarter'], [240, 'eighth'], [120, '16th'], [60, '32nd'], [30, '64th'], [15, '128th']];
+    let xml = '';
+    let left = remaining;
+    for (const [duration, type] of values) {
+      while (left >= duration) { xml += restXml(duration, type); left -= duration; }
+    }
+    if (left > 0) xml += `<note><rest/><duration>${left}</duration><voice>1</voice><staff>1</staff></note>`;
+    return xml;
+  };
   const closeMeasure = () => {
     const remaining = Math.max(0, measureCapacity - measureDuration);
-    if (remaining > 0) measure += `<note><rest/><duration>${remaining}</duration><voice>1</voice><type>${remaining === measureCapacity ? 'whole' : 'quarter'}</type><staff>1</staff></note>`;
+    if (remaining > 0) measure += padMeasure(remaining);
     const attributes = measureNumber === 1
       ? `<attributes><divisions>${divisions}</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><staff-details><staff-lines>6</staff-lines><staff-tuning line="1"><tuning-step>E</tuning-step><tuning-octave>4</tuning-octave></staff-tuning><staff-tuning line="2"><tuning-step>B</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="3"><tuning-step>G</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="4"><tuning-step>D</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="5"><tuning-step>A</tuning-step><tuning-octave>2</tuning-octave></staff-tuning><staff-tuning line="6"><tuning-step>E</tuning-step><tuning-octave>2</tuning-octave></staff-tuning></staff-details></attributes>`
       : '';
@@ -438,10 +449,11 @@ function symbolsToMusicXml(staffs) {
   };
   for (const staff of staffs) {
     let chord = false;
+    let hasChordAnchor = false;
     for (const symbol of staff) {
       const rhythm = symbol.rhythm || '';
       if (rhythm === 'chord') { chord = true; continue; }
-      if (/barline|repeatEnd/.test(rhythm)) { closeMeasure(); chord = false; continue; }
+      if (/barline|repeatEnd/.test(rhythm)) { closeMeasure(); chord = false; hasChordAnchor = false; continue; }
       if (rhythm.startsWith('timeSignature/')) continue;
       if (rhythm.startsWith('keySignature_')) continue;
       if (rhythm.startsWith('clef_')) continue;
@@ -453,11 +465,16 @@ function symbolsToMusicXml(staffs) {
       const types = { 1: 'whole', 2: 'half', 4: 'quarter', 8: 'eighth', 16: '16th', 32: '32nd', 64: '64th', 128: '128th' };
       const type = types[denominator] || 'quarter';
       const isRest = rhythm.startsWith('rest_') || !pitchXml(symbol);
-      const isChordTone = chord && !isRest;
-      if (!isChordTone && measureDuration > 0 && measureDuration + duration > measureCapacity) closeMeasure();
+      const isChordTone = chord && !isRest && hasChordAnchor && measureDuration > 0;
+      if (!isChordTone && measureDuration > 0 && measureDuration + duration > measureCapacity) {
+        closeMeasure();
+        hasChordAnchor = false;
+      }
       measure += `<note>${isChordTone ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><voice>1</voice><type>${type}</type>${dots}<staff>1</staff></note>`;
-      if (!isChordTone) measureDuration += duration;
-      if (measureDuration >= measureCapacity) closeMeasure();
+      if (!isChordTone) {
+        measureDuration += duration;
+        hasChordAnchor = !isRest;
+      }
       chord = false;
     }
     if (measure || measureDuration) closeMeasure();
