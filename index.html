@@ -70,16 +70,17 @@
     @keyframes pendulum { from { transform:rotate(-25deg); } to { transform:rotate(25deg); } }
     .metro-light { width:15px; height:15px; border-radius:50%; background:#9aa3b5; box-shadow:0 0 0 3px #d9dde5; transition:background .06s,transform .06s; }
     .metro-light.active { background:#24c99a; transform:scale(1.22); }
-    .progress-float { position:fixed; left:50%; top:50%; z-index:25; width:min(410px,calc(100vw - 36px)); padding:14px; border:1px solid #a8d9ca; border-radius:16px; background:#f2fbf8f5; color:#17352c; box-shadow:0 18px 50px #0005; backdrop-filter:blur(9px); transform:translate(-50%,-50%); }
+    .progress-float { position:fixed; left:50%; top:50%; z-index:25; width:min(540px,calc(100vw - 36px)); padding:20px 22px 22px; border:1px solid #8fcfbc; border-radius:20px; background:linear-gradient(145deg,#ffffff 0%,#eefbf7 48%,#d9f3eb 100%); color:#17352c; box-shadow:0 28px 55px #071c1740,0 10px 0 -5px #78bba7, inset 0 2px 0 #fff, inset 0 -2px 5px #70bca52b; backdrop-filter:blur(9px); transform:translate(-50%,-50%); }
+    .progress-float::after { content:""; position:absolute; left:8%; right:8%; bottom:-15px; height:18px; border-radius:50%; background:#061c1540; filter:blur(10px); z-index:-1; }
     .progress-float[hidden] { display:none; }
     .progress-float.error { border-color:#f2a7a7; background:#fff5f3f7; color:#6d2929; }
     .progress-drag { display:flex; align-items:center; justify-content:space-between; margin:-5px -5px 9px; padding:5px; color:#26745e; font-size:.75rem; font-weight:900; cursor:grab; user-select:none; touch-action:none; }
     .progress-drag:active { cursor:grabbing; }
     .progress-drag small { color:#66867c; font-weight:600; }
-    .progress-message { font-size:.86rem; line-height:1.35; }
+    .progress-message { font-size:1rem; line-height:1.45; font-weight:650; }
     .progress-meta { display:flex; justify-content:space-between; margin-top:8px; color:#55736a; font-size:.72rem; }
-    .progress-track { height:8px; margin-top:7px; overflow:hidden; border-radius:999px; background:#53617a55; }
-    .progress-bar { height:100%; width:0; border-radius:inherit; background:linear-gradient(90deg,var(--brand2),var(--brand)); transition:width .25s; }
+    .progress-track { height:12px; margin-top:10px; overflow:hidden; border:1px solid #9bcfc0; border-radius:999px; background:#c9ddd7; box-shadow:inset 0 2px 4px #315c5040; }
+    .progress-bar { height:100%; width:0; border-radius:inherit; background:linear-gradient(180deg,#9fc7ff 0%,#61a8ff 42%,#5fe0b7 48%,#35bd91 100%); box-shadow:inset 0 2px 2px #ffffffaa,0 0 8px #55d5aa88; transition:width .25s; }
     #score { min-height:480px; padding:16px; overflow:auto; }
     .model-config { padding:18px 20px; display:grid; gap:12px; }
     .model-config summary { cursor:pointer; font-weight:800; }
@@ -117,21 +118,18 @@
       <div class="workspace">
         <div class="preview"><div id="pdf-pages"><div class="empty">As páginas do PDF aparecerão aqui.</div></div></div>
         <div class="score-side">
-          <div class="score-toolbar" aria-label="Controles do player">
-            <button id="play" disabled>▶ Tocar</button><button id="stop" class="secondary" disabled>■ Parar</button>
-            <label for="speed">Velocidade da música <span id="speed-value">100%</span></label><input id="speed" type="range" min="50" max="150" value="100" step="5" disabled>
-          </div>
           <div class="metronome-toolbar" aria-label="Controles do metrônomo">
             <div class="metro-visual" aria-hidden="true"><div class="metro-body"></div><div class="metro-face"></div><div class="metro-rod"><span class="metro-weight"></span></div></div>
             <span id="metro-light" class="metro-light" aria-hidden="true"></span>
             <span class="float-title">Modo tocar</span>
             <label>Metrônomo <select id="metro-mode"><option value="off">Desligado</option><option value="visual">Só imagem</option><option value="sound">Som + imagem</option></select></label>
-            <label>BPM do metrônomo <input id="metro-bpm" type="number" min="30" max="240" value="65"></label>
+            <button id="play" class="metro-action" disabled>▶ Tocar</button><button id="stop" class="secondary metro-action" disabled>■ Parar</button>
+            <label>Andamento <input id="metro-bpm" type="number" min="30" max="240" value="65"> BPM</label>
             <label>Som <select id="metro-sound"><option value="wood">Madeira</option><option value="click">Clique</option><option value="bell">Sino</option></select></label>
             <label>Altura <select id="metro-pitch"><option value="440">Grave</option><option value="880" selected>Média</option><option value="1320">Aguda</option></select></label>
             <label>Metrônomo <input id="metro-volume" type="range" min="0" max="100" value="65"></label>
             <label>Notas <input id="notes-volume" type="range" min="0" max="100" value="80"></label>
-            <button id="metro-start" class="metro-action" type="button">▶ Metrônomo</button>
+            <button id="metro-start" class="metro-action" type="button">▶ Só metrônomo</button>
             <label><input id="auto-scroll" type="checkbox"> Rolar partitura</label>
             <label>Rolagem <input id="scroll-speed" type="range" min="10" max="100" value="35" step="5"></label>
             <button id="float-collapse" class="float-collapse" type="button" title="Recolher painel">−</button>

@@ -7,7 +7,7 @@ const $ = (selector) => document.querySelector(selector);
 const ui = {
   pdfInput: $('#pdf-input'), xmlInput: $('#xml-input'), pdfPages: $('#pdf-pages'),
   convert: $('#convert'), download: $('#download'), status: $('#status'), score: $('#score'),
-  play: $('#play'), stop: $('#stop'), speed: $('#speed'), speedValue: $('#speed-value'),
+  play: $('#play'), stop: $('#stop'),
   fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
   metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
   metroPitch: $('#metro-pitch'), metroVolume: $('#metro-volume'), metroLight: $('#metro-light'),
@@ -40,6 +40,10 @@ let lastScrollTime = 0;
 let metronomeManual = false;
 let progressStartedAt = 0;
 let progressHideTimer = null;
+let loadedScore = null;
+let scoreBaseTempo = 120;
+let metronomeBeatsPerBar = 4;
+let lastScoreBeatKey = '';
 
 function setStatus(message, error = false, progress = null, complete = false) {
   ui.status.textContent = message;
@@ -125,6 +129,10 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
   });
   alphaTabApi.error.on((error) => setStatus(`AlphaTab: ${error.message ?? error}`, true));
   alphaTabApi.scoreLoaded.on((score) => {
+    loadedScore = score;
+    scoreBaseTempo = Math.round(score.tempo || 120);
+    ui.metroBpm.value = scoreBaseTempo;
+    updateMetronomeVisual();
     for (const track of score.tracks) {
       for (const staff of track.staves) {
         staff.showStandardNotation = true;
@@ -135,10 +143,10 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
     alphaTabApi.render();
     alphaTabApi.masterVolume = Number(ui.notesVolume.value) / 100;
     alphaTabApi.metronomeVolume = 0;
+    alphaTabApi.playbackSpeed = 1;
     ui.download.disabled = false;
     ui.play.disabled = false;
     ui.stop.disabled = false;
-    ui.speed.disabled = false;
     setStatus(`${filename} carregado`, false, 100, true);
   });
   alphaTabApi.playerStateChanged.on((event) => {
@@ -149,6 +157,7 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
     if (isPlayerPlaying) startAutoScroll();
     else stopAutoScroll();
   });
+  alphaTabApi.playerPositionChanged.on((event) => syncScoreMetronome(event.currentTick));
   alphaTabApi.load(bytes);
 }
 
@@ -533,7 +542,8 @@ function symbolsToMusicXml(staffs) {
     const attributes = measureNumber === 1
       ? `<attributes><divisions>${divisions}</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><staff-details><staff-lines>6</staff-lines><staff-tuning line="1"><tuning-step>E</tuning-step><tuning-octave>2</tuning-octave></staff-tuning><staff-tuning line="2"><tuning-step>A</tuning-step><tuning-octave>2</tuning-octave></staff-tuning><staff-tuning line="3"><tuning-step>D</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="4"><tuning-step>G</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="5"><tuning-step>B</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="6"><tuning-step>E</tuning-step><tuning-octave>4</tuning-octave></staff-tuning></staff-details></attributes>`
       : '';
-    measures.push(`<measure number="${measureNumber}">${attributes}${measure}</measure>`);
+    const tempo = measureNumber === 1 ? '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>65</per-minute></metronome></direction-type><sound tempo="65"/></direction>' : '';
+    measures.push(`<measure number="${measureNumber}">${attributes}${tempo}${measure}</measure>`);
     measure = '';
     measureDuration = 0;
     measureNumber += 1;
@@ -651,6 +661,7 @@ ui.download.addEventListener('click', downloadMusicXml);
 function stopMetronome() {
   if (metronomeTimer) window.clearInterval(metronomeTimer);
   metronomeTimer = null;
+  lastScoreBeatKey = '';
   ui.metroLight.classList.remove('active');
   ui.metroLight.closest('.metronome-toolbar').classList.remove('running');
 }
@@ -674,7 +685,7 @@ function metronomeTick() {
     const gain = audioContext.createGain();
     const types = { wood: 'square', click: 'sine', bell: 'triangle' };
     oscillator.type = types[ui.metroSound.value] || 'square';
-    const accent = metronomeBeat % 4 === 0 ? 1.25 : 1;
+    const accent = metronomeBeat % metronomeBeatsPerBar === 0 ? 1.25 : 1;
     oscillator.frequency.value = Number(ui.metroPitch.value) * accent;
     const now = audioContext.currentTime;
     const volume = Number(ui.metroVolume.value) / 100;
@@ -697,7 +708,22 @@ function startMetronome() {
   ui.metroBpm.value = bpm;
   updateMetronomeVisual();
   ui.metroLight.closest('.metronome-toolbar').classList.add('running');
+  if (isPlayerPlaying) return;
   metronomeTimer = window.setInterval(metronomeTick, 60000 / bpm);
+}
+
+function syncScoreMetronome(currentTick) {
+  if (!isPlayerPlaying || ui.metroMode.value === 'off' || !loadedScore?.masterBars?.length) return;
+  const masterBar = loadedScore.masterBars.find((bar) => currentTick >= bar.start && currentTick < bar.start + bar.calculateDuration()) || loadedScore.masterBars.at(-1);
+  const beats = Math.max(1, masterBar.timeSignatureNumerator || 4);
+  const duration = masterBar.calculateDuration();
+  const beatIndex = Math.min(beats - 1, Math.floor((currentTick - masterBar.start) / (duration / beats)));
+  const key = `${masterBar.index}:${beatIndex}`;
+  if (key === lastScoreBeatKey) return;
+  lastScoreBeatKey = key;
+  metronomeBeatsPerBar = beats;
+  metronomeBeat = beatIndex;
+  metronomeTick();
 }
 
 function stopAutoScroll() {
@@ -738,10 +764,6 @@ ui.fingeringMode.addEventListener('change', () => {
     loadMusicXml(symbolsToMusicXml(decodedStaffs), 'conversao-experimental.musicxml');
   }
 });
-ui.speed.addEventListener('input', () => {
-  ui.speedValue.textContent = `${ui.speed.value}%`;
-  if (alphaTabApi) alphaTabApi.playbackSpeed = Number(ui.speed.value) / 100;
-});
 ui.metroMode.addEventListener('change', () => {
   if (ui.metroMode.value === 'sound') {
     audioContext ||= new AudioContext();
@@ -752,13 +774,14 @@ ui.metroMode.addEventListener('change', () => {
 ui.metroStart.addEventListener('click', () => {
   metronomeManual = !metronomeManual;
   if (metronomeManual && ui.metroMode.value === 'off') ui.metroMode.value = 'visual';
-  ui.metroStart.textContent = metronomeManual ? '■ Metrônomo' : '▶ Metrônomo';
+  ui.metroStart.textContent = metronomeManual ? '■ Só metrônomo' : '▶ Só metrônomo';
   if (metronomeManual) startMetronome();
   else if (isPlayerPlaying) startMetronome();
   else stopMetronome();
 });
 ui.metroBpm.addEventListener('input', () => {
   updateMetronomeVisual();
+  if (alphaTabApi) alphaTabApi.playbackSpeed = Number(ui.metroBpm.value) / scoreBaseTempo;
   startMetronome();
 });
 ui.notesVolume.addEventListener('input', () => {
