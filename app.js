@@ -664,7 +664,7 @@ function symbolsToMusicXml(staffs) {
     }
     if (measure || measureDuration) closeMeasure();
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Conversão HOMR</work-title></work><identification><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>CONVERSÃO HOMR</work-title></work><movement-title>CONVERSÃO HOMR</movement-title><identification><creator type="composer">ESCOLA DO PROF LUIS</creator><rights>ESCOLA DO PROF LUIS</rights><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><credit page="1"><credit-words justify="right" valign="top">ESCOLA DO PROF LUIS</credit-words></credit><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
 }
 
 async function convertPdfToMusicXml() {
