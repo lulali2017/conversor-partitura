@@ -80,7 +80,15 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
     }
   });
   alphaTabApi.error.on((error) => setStatus(`AlphaTab: ${error.message ?? error}`, true));
-  alphaTabApi.scoreLoaded.on(() => {
+  alphaTabApi.scoreLoaded.on((score) => {
+    for (const track of score.tracks) {
+      for (const staff of track.staves) {
+        staff.showStandardNotation = true;
+        staff.showTablature = true;
+        staff.standardNotationLineCount = 5;
+      }
+    }
+    alphaTabApi.render();
     ui.download.disabled = false;
     ui.play.disabled = false;
     ui.stop.disabled = false;
