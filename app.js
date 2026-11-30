@@ -395,6 +395,68 @@ async function decodeStaff(contextTensor, onProgress = () => {}, maxLength = 608
   return symbols;
 }
 
+function xmlEscape(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+function tokenDuration(rhythm, divisions = 480) {
+  const match = rhythm.match(/^(?:note|rest)_(\d+)(G)?(\.*)$/);
+  if (!match) return divisions;
+  const denominator = Number(match[1]);
+  if (match[2]) return 0;
+  let duration = denominator === 0 ? divisions * 4 : divisions * 4 / denominator;
+  let addition = duration / 2;
+  for (const _dot of match[3]) { duration += addition; addition /= 2; }
+  return Math.max(1, Math.round(duration));
+}
+
+function pitchXml(symbol) {
+  const match = symbol.pitch?.match(/^([A-G])(\d)$/);
+  if (!match) return '';
+  const alters = { '#': 1, '##': 2, b: -1, bb: -2, N: 0 };
+  const alter = Object.hasOwn(alters, symbol.lift) ? `<alter>${alters[symbol.lift]}</alter>` : '';
+  return `<pitch><step>${match[1]}</step>${alter}<octave>${match[2]}</octave></pitch>`;
+}
+
+function symbolsToMusicXml(staffs) {
+  const divisions = 480;
+  let measureNumber = 1;
+  let measure = '';
+  const measures = [];
+  const closeMeasure = () => {
+    if (!measure.trim()) measure = `<note><rest/><duration>${divisions * 4}</duration><type>whole</type></note>`;
+    const attributes = measureNumber === 1
+      ? `<attributes><divisions>${divisions}</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><staff-details><staff-lines>6</staff-lines><staff-tuning line="1"><tuning-step>E</tuning-step><tuning-octave>4</tuning-octave></staff-tuning><staff-tuning line="2"><tuning-step>B</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="3"><tuning-step>G</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="4"><tuning-step>D</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="5"><tuning-step>A</tuning-step><tuning-octave>2</tuning-octave></staff-tuning><staff-tuning line="6"><tuning-step>E</tuning-step><tuning-octave>2</tuning-octave></staff-tuning></staff-details></attributes>`
+      : '';
+    measures.push(`<measure number="${measureNumber}">${attributes}${measure}</measure>`);
+    measure = '';
+    measureNumber += 1;
+  };
+  for (const staff of staffs) {
+    let chord = false;
+    for (const symbol of staff) {
+      const rhythm = symbol.rhythm || '';
+      if (rhythm === 'chord') { chord = true; continue; }
+      if (/barline|repeatEnd/.test(rhythm)) { closeMeasure(); chord = false; continue; }
+      if (rhythm.startsWith('timeSignature/')) continue;
+      if (rhythm.startsWith('keySignature_')) continue;
+      if (rhythm.startsWith('clef_')) continue;
+      if (!rhythm.startsWith('note_') && !rhythm.startsWith('rest_')) continue;
+      const duration = tokenDuration(rhythm, divisions);
+      if (duration === 0) continue;
+      const dots = (rhythm.match(/\./g) || []).map(() => '<dot/>').join('');
+      const denominator = Number(rhythm.match(/_(\d+)/)?.[1] || 4);
+      const types = { 1: 'whole', 2: 'half', 4: 'quarter', 8: 'eighth', 16: '16th', 32: '32nd', 64: '64th', 128: '128th' };
+      const type = types[denominator] || 'quarter';
+      const isRest = rhythm.startsWith('rest_') || !pitchXml(symbol);
+      measure += `<note>${chord && !isRest ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><type>${type}</type>${dots}</note>`;
+      chord = false;
+    }
+    closeMeasure();
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Conversão experimental HOMR</work-title></work><identification><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
+}
+
 async function convertPdfToMusicXml() {
   if (!pageCanvases.length) return;
   if (ui.convert.dataset.done === 'true') return;
@@ -414,16 +476,21 @@ async function convertPdfToMusicXml() {
       setStatus(`Codificando pautas: ${done} de ${total}…`);
     });
     decodedStaffs = [];
-    if (staffContexts.length) {
-      const firstStaff = await decodeStaff(staffContexts[0], (done, total) => {
-        setStatus(`Decodificando a primeira pauta: token ${done} de até ${total}…`);
+    for (let staffIndex = 0; staffIndex < staffContexts.length; staffIndex += 1) {
+      const decoded = await decodeStaff(staffContexts[staffIndex], (done, total) => {
+        setStatus(`Decodificando pauta ${staffIndex + 1} de ${staffContexts.length}: token ${done} de até ${total}…`);
       });
-      decodedStaffs.push(firstStaff);
+      decodedStaffs.push(decoded);
     }
     paintStaffGroups(pageCanvases[0], staffGroups);
+    if (decodedStaffs.length) {
+      const generatedXml = symbolsToMusicXml(decodedStaffs);
+      loadMusicXml(generatedXml, 'conversao-experimental.musicxml');
+    }
     ui.convert.dataset.done = 'true';
-    ui.convert.textContent = 'Segmentação pronta';
-    setStatus(`${staffGroups.length} pauta(s) codificada(s); primeira pauta decodificada em ${decodedStaffs[0]?.length ?? 0} símbolo(s).`);
+    ui.convert.textContent = 'Conversão experimental pronta';
+    const totalSymbols = decodedStaffs.reduce((sum, staff) => sum + staff.length, 0);
+    setStatus(`${decodedStaffs.length} pauta(s) decodificada(s), ${totalSymbols} símbolo(s); MusicXML experimental gerado.`);
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);
