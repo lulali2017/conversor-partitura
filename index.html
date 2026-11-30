@@ -61,6 +61,13 @@
     .float-collapse { margin-left:auto; padding:.35rem .55rem; color:#fff; background:#253453; }
     .metronome-toolbar.minimized { width:auto; }
     .metronome-toolbar.minimized label,.metronome-toolbar.minimized .float-title,.metronome-toolbar.minimized .metro-action { display:none; }
+    .metro-visual { position:relative; width:54px; height:74px; flex:0 0 54px; overflow:visible; }
+    .metro-body { position:absolute; left:7px; bottom:0; width:40px; height:62px; clip-path:polygon(36% 0,64% 0,100% 100%,0 100%); background:linear-gradient(90deg,#8a5b20,#d1a04c 35%,#9b6725 68%,#6f4618); border-bottom:3px solid #3c2a16; }
+    .metro-face { position:absolute; left:18px; bottom:12px; width:18px; height:43px; clip-path:polygon(35% 0,65% 0,100% 100%,0 100%); background:linear-gradient(90deg,#17191d,#343840,#111318); }
+    .metro-rod { --weight-top:24%; position:absolute; left:25px; bottom:9px; width:4px; height:63px; border-radius:4px; background:linear-gradient(90deg,#89919b,#f4f6f8,#858c96); transform-origin:50% calc(100% - 3px); transform:rotate(-24deg); }
+    .metro-weight { position:absolute; left:-7px; top:var(--weight-top); width:18px; height:11px; border:2px solid #757d87; border-radius:2px; background:#d9dde1; box-shadow:inset 0 0 0 2px #a8afb7; }
+    .metronome-toolbar.running .metro-rod { animation:pendulum var(--swing-duration,.5s) ease-in-out infinite alternate; }
+    @keyframes pendulum { from { transform:rotate(-25deg); } to { transform:rotate(25deg); } }
     .metro-light { width:15px; height:15px; border-radius:50%; background:#9aa3b5; box-shadow:0 0 0 3px #d9dde5; transition:background .06s,transform .06s; }
     .metro-light.active { background:#24c99a; transform:scale(1.22); }
     .progress-float { position:fixed; left:18px; bottom:18px; z-index:25; width:min(390px,calc(100vw - 36px)); padding:14px; border:1px solid var(--line); border-radius:14px; background:color-mix(in srgb,var(--panel) 96%,transparent); color:var(--text); box-shadow:0 14px 38px #0007; backdrop-filter:blur(9px); }
@@ -111,6 +118,7 @@
             <label for="speed">Velocidade da música <span id="speed-value">100%</span></label><input id="speed" type="range" min="50" max="150" value="100" step="5" disabled>
           </div>
           <div class="metronome-toolbar" aria-label="Controles do metrônomo">
+            <div class="metro-visual" aria-hidden="true"><div class="metro-body"></div><div class="metro-face"></div><div class="metro-rod"><span class="metro-weight"></span></div></div>
             <span id="metro-light" class="metro-light" aria-hidden="true"></span>
             <span class="float-title">Modo tocar</span>
             <label>Metrônomo <select id="metro-mode"><option value="off">Desligado</option><option value="visual">Só imagem</option><option value="sound">Som + imagem</option></select></label>

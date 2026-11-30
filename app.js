@@ -650,6 +650,15 @@ function stopMetronome() {
   if (metronomeTimer) window.clearInterval(metronomeTimer);
   metronomeTimer = null;
   ui.metroLight.classList.remove('active');
+  ui.metroLight.closest('.metronome-toolbar').classList.remove('running');
+}
+
+function updateMetronomeVisual() {
+  const bpm = Math.min(240, Math.max(30, Number(ui.metroBpm.value) || 65));
+  const normalized = (bpm - 30) / 210;
+  const panel = ui.metroLight.closest('.metronome-toolbar');
+  panel.style.setProperty('--swing-duration', `${60 / bpm}s`);
+  panel.querySelector('.metro-rod').style.setProperty('--weight-top', `${10 + normalized * 55}%`);
 }
 
 function metronomeTick() {
@@ -684,6 +693,8 @@ function startMetronome() {
   metronomeTick();
   const bpm = Math.min(240, Math.max(30, Number(ui.metroBpm.value) || 65));
   ui.metroBpm.value = bpm;
+  updateMetronomeVisual();
+  ui.metroLight.closest('.metronome-toolbar').classList.add('running');
   metronomeTimer = window.setInterval(metronomeTick, 60000 / bpm);
 }
 
@@ -744,7 +755,10 @@ ui.metroStart.addEventListener('click', () => {
   else if (isPlayerPlaying) startMetronome();
   else stopMetronome();
 });
-ui.metroBpm.addEventListener('input', startMetronome);
+ui.metroBpm.addEventListener('input', () => {
+  updateMetronomeVisual();
+  startMetronome();
+});
 ui.notesVolume.addEventListener('input', () => {
   if (alphaTabApi) alphaTabApi.masterVolume = Number(ui.notesVolume.value) / 100;
 });
@@ -775,3 +789,4 @@ if (localStorage.getItem('theme') === 'light') {
   document.body.classList.add('light');
   ui.themeToggle.textContent = '☾ Tema escuro';
 }
+updateMetronomeVisual();
