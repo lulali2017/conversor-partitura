@@ -8,6 +8,7 @@ const ui = {
   pdfInput: $('#pdf-input'), xmlInput: $('#xml-input'), pdfPages: $('#pdf-pages'),
   convert: $('#convert'), download: $('#download'), status: $('#status'), score: $('#score'),
   play: $('#play'), stop: $('#stop'), speed: $('#speed'), speedValue: $('#speed-value'),
+  fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
 
@@ -426,7 +427,7 @@ function pitchXml(symbol) {
   return `<pitch><step>${match[1]}</step>${alter}<octave>${match[2]}</octave></pitch>`;
 }
 
-function guitarPosition(symbol, previous = null) {
+function guitarPosition(symbol, previous = null, followHand = true) {
   const match = symbol.pitch?.match(/^([A-G])(\d)$/);
   if (!match) return null;
   const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -440,7 +441,7 @@ function guitarPosition(symbol, previous = null) {
   });
   if (!candidates.length) return null;
   candidates.sort((a, b) => {
-    const score = (position) => previous
+    const score = (position) => followHand && previous
       ? Math.abs(position.fret - previous.fret) * 2 + Math.abs(position.string - previous.string) + position.fret * 0.03
       : position.fret;
     return score(a) - score(b);
@@ -464,6 +465,7 @@ function symbolsToMusicXml(staffs) {
   let measure = '';
   let measureDuration = 0;
   const measures = [];
+  const followHand = ui.fingeringMode.checked;
   const restXml = (duration, type) => `<note><rest/><duration>${duration}</duration><voice>1</voice><type>${type}</type><staff>1</staff></note>`;
   const padMeasure = (remaining) => {
     const values = [[1920, 'whole'], [960, 'half'], [480, 'quarter'], [240, 'eighth'], [120, '16th'], [60, '32nd'], [30, '64th'], [15, '128th']];
@@ -510,7 +512,7 @@ function symbolsToMusicXml(staffs) {
         closeMeasure();
         hasChordAnchor = false;
       }
-      const guitarPositionForNote = isRest ? null : guitarPosition(symbol, previousGuitarPosition);
+      const guitarPositionForNote = isRest ? null : guitarPosition(symbol, previousGuitarPosition, followHand);
       const notations = noteNotationsXml(symbol, guitarPositionForNote);
       measure += `<note>${isChordTone ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><voice>1</voice><type>${type}</type>${dots}<staff>1</staff>${notations}</note>`;
       if (guitarPositionForNote) previousGuitarPosition = guitarPositionForNote;
@@ -597,6 +599,12 @@ ui.convert.addEventListener('click', convertPdfToMusicXml);
 ui.download.addEventListener('click', downloadMusicXml);
 ui.play.addEventListener('click', () => alphaTabApi?.playPause());
 ui.stop.addEventListener('click', () => alphaTabApi?.stop());
+ui.fingeringMode.addEventListener('change', () => {
+  ui.fingeringLabel.textContent = ui.fingeringMode.checked ? 'Posição da mão' : 'Menor casa';
+  if (decodedStaffs.length) {
+    loadMusicXml(symbolsToMusicXml(decodedStaffs), 'conversao-experimental.musicxml');
+  }
+});
 ui.speed.addEventListener('input', () => {
   ui.speedValue.textContent = `${ui.speed.value}%`;
   if (alphaTabApi) alphaTabApi.playbackSpeed = Number(ui.speed.value) / 100;

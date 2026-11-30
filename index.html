@@ -28,6 +28,8 @@
     .drop input { position:absolute; width:1px; height:1px; opacity:0; }
     .icon { font-size:2rem; }
     .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+    .fingering-toggle { display:flex; align-items:center; gap:8px; padding:.55rem .75rem; border:1px solid var(--line); border-radius:10px; color:var(--muted); font-size:.8rem; font-weight:700; cursor:pointer; }
+    .fingering-toggle input { width:36px; height:20px; accent-color:var(--brand); cursor:pointer; }
     button,.button { border:0; border-radius:10px; padding:.7rem 1rem; color:#06131a; background:var(--brand); font-weight:800; cursor:pointer; text-decoration:none; }
     button.secondary { color:var(--text); background:#253453; }
     button:disabled { opacity:.42; cursor:not-allowed; }
@@ -73,7 +75,7 @@
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><button id="convert" disabled>Analisar PDF</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
+      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><label class="fingering-toggle" for="fingering-mode"><input id="fingering-mode" type="checkbox" checked role="switch"><span id="fingering-label">Posição da mão</span></label><button id="convert" disabled>Analisar PDF</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
       <div id="omr-notice" style="padding:12px 20px;border-bottom:1px solid var(--line);background:#251f12;color:#f4d78b;font-size:.88rem;line-height:1.5">
         Conversão experimental: revise o MusicXML gerado. Detecção, dewarp, vozes, compassos e tablatura ainda podem exigir correções enquanto o pipeline original é portado.
       </div>
