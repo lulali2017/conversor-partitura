@@ -17,6 +17,7 @@ const ui = {
   metroStart: $('#metro-start'),
   progressFloat: $('#progress-float'), progressMessage: $('#progress-message'),
   progressPercent: $('#progress-percent'), progressEta: $('#progress-eta'), progressBar: $('#progress-bar'),
+  progressDrag: $('#progress-drag'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
 
@@ -46,6 +47,7 @@ function setStatus(message, error = false, progress = null, complete = false) {
   if (progress === null && !error && !complete) return;
   window.clearTimeout(progressHideTimer);
   ui.progressFloat.hidden = false;
+  ui.progressFloat.classList.toggle('error', error);
   ui.progressMessage.textContent = message;
   if (!progressStartedAt || progress <= 2) progressStartedAt = performance.now();
   const percent = complete ? 100 : Math.min(99, Math.max(0, Number(progress) || 0));
@@ -790,3 +792,46 @@ if (localStorage.getItem('theme') === 'light') {
   ui.themeToggle.textContent = '☾ Tema escuro';
 }
 updateMetronomeVisual();
+
+function centerProgressBox() {
+  ui.progressFloat.style.left = '50%';
+  ui.progressFloat.style.top = '50%';
+  ui.progressFloat.style.transform = 'translate(-50%,-50%)';
+  localStorage.removeItem('progressPosition');
+}
+
+function restoreProgressPosition() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('progressPosition'));
+    if (!saved) return;
+    ui.progressFloat.style.left = `${Math.min(window.innerWidth - 60, Math.max(0, saved.left))}px`;
+    ui.progressFloat.style.top = `${Math.min(window.innerHeight - 60, Math.max(0, saved.top))}px`;
+    ui.progressFloat.style.transform = 'none';
+  } catch { localStorage.removeItem('progressPosition'); }
+}
+
+ui.progressDrag.addEventListener('pointerdown', (event) => {
+  const rect = ui.progressFloat.getBoundingClientRect();
+  const offsetX = event.clientX - rect.left;
+  const offsetY = event.clientY - rect.top;
+  ui.progressFloat.style.left = `${rect.left}px`;
+  ui.progressFloat.style.top = `${rect.top}px`;
+  ui.progressFloat.style.transform = 'none';
+  ui.progressDrag.setPointerCapture(event.pointerId);
+  const move = (moveEvent) => {
+    const left = Math.min(window.innerWidth - rect.width, Math.max(0, moveEvent.clientX - offsetX));
+    const top = Math.min(window.innerHeight - rect.height, Math.max(0, moveEvent.clientY - offsetY));
+    ui.progressFloat.style.left = `${left}px`;
+    ui.progressFloat.style.top = `${top}px`;
+  };
+  const end = () => {
+    ui.progressDrag.removeEventListener('pointermove', move);
+    const finalRect = ui.progressFloat.getBoundingClientRect();
+    localStorage.setItem('progressPosition', JSON.stringify({ left: finalRect.left, top: finalRect.top }));
+  };
+  ui.progressDrag.addEventListener('pointermove', move);
+  ui.progressDrag.addEventListener('pointerup', end, { once: true });
+  ui.progressDrag.addEventListener('pointercancel', end, { once: true });
+});
+ui.progressDrag.addEventListener('dblclick', centerProgressBox);
+restoreProgressPosition();
