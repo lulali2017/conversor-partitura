@@ -82,6 +82,8 @@ let correctionNote = null;
 let pendingBatchFiles = [];
 let activeBatchFile = null;
 let pendingBatchDirectory = null;
+let batchRunning = false;
+let batchCancellationRequested = false;
 
 function updateBatchQueue() {
   ui.batchQueue.hidden = pendingBatchFiles.length === 0;
@@ -811,12 +813,18 @@ function applyCorrection() {
 
 async function runSequentialConversion(files, directory) {
   if (!files.length) return;
+  batchRunning = true;
+  batchCancellationRequested = false;
   ui.batchConvert.disabled = true;
+  ui.batchConfirmActions.hidden = false;
+  ui.batchStart.hidden = true;
+  ui.batchCancel.textContent = 'Cancelar e limpar';
   let completed = 0;
   const attempt = [...files];
   const failed = [];
   try {
     for (let index = 0; index < attempt.length; index += 1) {
+      if (batchCancellationRequested) break;
       const file = attempt[index];
       activeBatchFile = file;
       updateBatchQueue();
@@ -825,6 +833,7 @@ async function runSequentialConversion(files, directory) {
         await renderPdf(file);
         musicXml = '';
         await convertPdfToMusicXml();
+        if (batchCancellationRequested) break;
         if (!musicXml) throw new Error(`A conversão de ${file.name} não gerou MusicXML.`);
         const output = new Blob([musicXml], { type: 'application/vnd.recordare.musicxml+xml' });
         const outputName = `${file.name.replace(/\.pdf$/i, '')}.musicxml`;
@@ -843,6 +852,10 @@ async function runSequentialConversion(files, directory) {
       activeBatchFile = null;
       updateBatchQueue();
     }
+    if (batchCancellationRequested) {
+      setStatus(`Conversão cancelada. ${completed} arquivo(s) já haviam sido salvos; a fila foi limpa.`, false, 0, false);
+      return;
+    }
     const ending = failed.length ? ` ${failed.length} falharam e ficaram no fim da fila.` : '';
     setStatus(`${completed} arquivo(s) convertido(s) e salvo(s).${ending}`, failed.length > 0, 100, true);
     window.alert(`Conversão concluída: ${completed} arquivo(s) salvo(s).${ending}`);
@@ -850,8 +863,13 @@ async function runSequentialConversion(files, directory) {
     setStatus(`A sequência parou após ${completed} arquivo(s): ${error.message}`, true);
   } finally {
     activeBatchFile = null;
+    batchRunning = false;
     ui.batchConvert.disabled = false;
     ui.batchInput.value = '';
+    ui.batchConfirmActions.hidden = true;
+    ui.batchStart.hidden = false;
+    ui.batchCancel.textContent = 'Trocar pasta';
+    ui.batchCancel.disabled = false;
     updateBatchQueue();
   }
 }
@@ -912,10 +930,23 @@ ui.batchStart.addEventListener('click', async () => {
   await runSequentialConversion([...pendingBatchFiles], directory);
 });
 ui.batchCancel.addEventListener('click', () => {
+  if (batchRunning) {
+    batchCancellationRequested = true;
+    pendingBatchFiles = [];
+    pendingBatchDirectory = null;
+    activeBatchFile = null;
+    updateBatchQueue();
+    ui.batchCancel.disabled = true;
+    ui.progressMessage.textContent = 'Cancelando a conversão e limpando a fila…';
+    ui.progressEta.textContent = 'Aguarde o processo atual encerrar';
+    return;
+  }
   pendingBatchDirectory = null;
+  pendingBatchFiles = [];
+  updateBatchQueue();
   ui.batchConfirmActions.hidden = true;
   ui.progressFloat.hidden = true;
-  setStatus('Clique em “Escolher pasta” para indicar outro destino.');
+  setStatus('Conversão cancelada. A fila foi limpa e está pronta para novos arquivos.');
 });
 ['dragenter', 'dragover'].forEach((name) => ui.batchConvert.addEventListener(name, (event) => {
   event.preventDefault();
