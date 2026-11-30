@@ -52,7 +52,7 @@
     .score-toolbar button { padding:.52rem .72rem; }
     .score-toolbar label { font-size:.78rem; font-weight:700; margin-left:auto; }
     .score-toolbar input { width:110px; accent-color:#1e8669; }
-    .metronome-toolbar { position:fixed; right:18px; bottom:18px; z-index:20; width:max-content; max-width:calc(100vw - 36px); padding:14px 16px; background:linear-gradient(145deg,#fff 0%,#edf1f7 52%,#d5dce8 100%); display:flex; align-items:center; flex-wrap:nowrap; gap:10px; overflow-x:auto; overflow-y:hidden; border:1px solid #9ba8bb; border-radius:17px; color:#182033; font-size:.76rem; box-shadow:0 24px 45px #0006,0 9px 0 -5px #7b8799,inset 0 2px 0 #fff,inset 0 -3px 5px #71809733; backdrop-filter:blur(9px); }
+    .metronome-toolbar { position:fixed; right:18px; bottom:18px; z-index:20; width:max-content; min-width:360px; min-height:92px; max-width:calc(100vw - 36px); max-height:80vh; padding:14px 22px 20px 16px; background:linear-gradient(145deg,#fff 0%,#edf1f7 52%,#d5dce8 100%); display:flex; align-items:center; flex-wrap:nowrap; gap:10px; overflow:auto; resize:both; border:1px solid #9ba8bb; border-radius:17px; color:#182033; font-size:.76rem; box-shadow:0 24px 45px #0006,0 9px 0 -5px #7b8799,inset 0 2px 0 #fff,inset 0 -3px 5px #71809733; backdrop-filter:blur(9px); }
     .metronome-toolbar::after { content:""; position:absolute; left:7%; right:7%; bottom:-13px; height:15px; border-radius:50%; background:#07101f55; filter:blur(9px); z-index:-1; }
     .metronome-toolbar label { display:flex; align-items:center; gap:5px; font-weight:700; flex:0 0 auto; }
     .metronome-toolbar select,.metronome-toolbar input[type="number"] { border:1px solid #8d99ad; border-radius:7px; padding:.35rem; background:#fff; color:#111827; color-scheme:light; }
@@ -61,8 +61,9 @@
     .float-title { font-weight:900; cursor:grab; user-select:none; touch-action:none; padding:.45rem .25rem; white-space:nowrap; }
     .float-title:active { cursor:grabbing; }
     .float-collapse { margin-left:auto; padding:.35rem .55rem; color:#fff; background:#253453; }
-    .metronome-toolbar.minimized { width:auto; overflow:visible; }
-    .metronome-toolbar.minimized label,.metronome-toolbar.minimized .float-title,.metronome-toolbar.minimized .metro-action { display:none; }
+    .resize-hint { flex:0 0 auto; color:#64748b; font-size:.68rem; white-space:nowrap; }
+    .metronome-toolbar.minimized { width:auto!important; height:auto!important; min-width:0; min-height:0; overflow:visible; resize:none; }
+    .metronome-toolbar.minimized label,.metronome-toolbar.minimized .float-title,.metronome-toolbar.minimized .metro-action,.metronome-toolbar.minimized .resize-hint { display:none; }
     .metro-visual { position:relative; width:54px; height:74px; flex:0 0 54px; overflow:visible; }
     .metro-body { position:absolute; left:7px; bottom:0; width:40px; height:62px; clip-path:polygon(36% 0,64% 0,100% 100%,0 100%); background:linear-gradient(90deg,#8a5b20,#d1a04c 35%,#9b6725 68%,#6f4618); border-bottom:3px solid #3c2a16; }
     .metro-face { position:absolute; left:18px; bottom:12px; width:18px; height:43px; clip-path:polygon(35% 0,65% 0,100% 100%,0 100%); background:linear-gradient(90deg,#17191d,#343840,#111318); }
@@ -134,6 +135,7 @@
             <button id="metro-start" class="metro-action" type="button">▶ Só metrônomo</button>
             <label><input id="auto-scroll" type="checkbox"> Rolar partitura</label>
             <label>Rolagem <input id="scroll-speed" type="range" min="10" max="100" value="35" step="5"></label>
+            <span class="resize-hint">↘ ajuste o tamanho</span>
             <button id="float-collapse" class="float-collapse" type="button" title="Recolher painel">−</button>
           </div>
           <div id="score"><div class="empty">A partitura e a tablatura aparecerão aqui.</div></div>

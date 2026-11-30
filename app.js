@@ -880,6 +880,15 @@ function restoreMetroPanelPosition() {
   } catch { localStorage.removeItem('metroPanelPosition'); }
 }
 
+function restoreMetroPanelSize() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('metroPanelSize'));
+    if (!saved) return;
+    ui.metroPanel.style.width = `${Math.min(window.innerWidth - 20, Math.max(360, saved.width))}px`;
+    ui.metroPanel.style.height = `${Math.min(window.innerHeight * 0.8, Math.max(92, saved.height))}px`;
+  } catch { localStorage.removeItem('metroPanelSize'); }
+}
+
 ui.metroDrag.addEventListener('pointerdown', (event) => {
   const rect = ui.metroPanel.getBoundingClientRect();
   const offsetX = event.clientX - rect.left;
@@ -906,4 +915,11 @@ ui.metroDrag.addEventListener('pointerdown', (event) => {
   ui.metroDrag.addEventListener('pointercancel', end, { once: true });
 });
 ui.metroDrag.addEventListener('dblclick', resetMetroPanelPosition);
+const metroSizeObserver = new ResizeObserver((entries) => {
+  if (ui.metroPanel.classList.contains('minimized')) return;
+  const rect = entries[0].contentRect;
+  if (rect.width > 0 && rect.height > 0) localStorage.setItem('metroPanelSize', JSON.stringify({ width: ui.metroPanel.offsetWidth, height: ui.metroPanel.offsetHeight }));
+});
+metroSizeObserver.observe(ui.metroPanel);
+restoreMetroPanelSize();
 restoreMetroPanelPosition();
