@@ -53,6 +53,7 @@ let lastScoreBeatKey = '';
 let correctionMode = false;
 let correctionDocument = null;
 let correctionNote = null;
+let pendingBatchFiles = [];
 
 function setStatus(message, error = false, progress = null, complete = false) {
   ui.status.textContent = message;
@@ -744,19 +745,8 @@ function applyCorrection() {
   loadMusicXml(corrected, 'partitura-corrigida.musicxml');
 }
 
-async function runSequentialConversion(files) {
+async function runSequentialConversion(files, directory) {
   if (!files.length) return;
-  if (!window.showDirectoryPicker) {
-    setStatus('A escolha de pasta requer Chrome ou Edge atualizado.', true);
-    return;
-  }
-  let directory;
-  try {
-    directory = await window.showDirectoryPicker({ mode: 'readwrite' });
-  } catch (error) {
-    if (error.name !== 'AbortError') setStatus(`Não foi possível abrir a pasta: ${error.message}`, true);
-    return;
-  }
   ui.batchConvert.disabled = true;
   let completed = 0;
   try {
@@ -782,6 +772,22 @@ async function runSequentialConversion(files) {
   } finally {
     ui.batchConvert.disabled = false;
     ui.batchInput.value = '';
+    pendingBatchFiles = [];
+    ui.batchConvert.querySelector('strong').textContent = 'Converter vários PDFs';
+    ui.batchConvert.querySelectorAll('span span')[0].textContent = 'Modo sequencial com pasta de destino';
+  }
+}
+
+async function chooseBatchDirectoryAndRun() {
+  if (!window.showDirectoryPicker) {
+    setStatus('A escolha de pasta requer Chrome ou Edge atualizado.', true);
+    return;
+  }
+  try {
+    const directory = await window.showDirectoryPicker({ mode: 'readwrite' });
+    await runSequentialConversion(pendingBatchFiles, directory);
+  } catch (error) {
+    if (error.name !== 'AbortError') setStatus(`Não foi possível abrir a pasta: ${error.message}`, true);
   }
 }
 
@@ -806,8 +812,17 @@ ui.cancelCorrection.addEventListener('click', () => {
 ui.applyCorrection.addEventListener('click', applyCorrection);
 ui.noteDown.addEventListener('click', () => moveSelectedPitch(-1));
 ui.noteUp.addEventListener('click', () => moveSelectedPitch(1));
-ui.batchConvert.addEventListener('click', () => ui.batchInput.click());
-ui.batchInput.addEventListener('change', () => runSequentialConversion(Array.from(ui.batchInput.files)));
+ui.batchConvert.addEventListener('click', () => {
+  if (pendingBatchFiles.length) chooseBatchDirectoryAndRun();
+  else ui.batchInput.click();
+});
+ui.batchInput.addEventListener('change', () => {
+  pendingBatchFiles = Array.from(ui.batchInput.files);
+  if (!pendingBatchFiles.length) return;
+  ui.batchConvert.querySelector('strong').textContent = `Escolher pasta e iniciar (${pendingBatchFiles.length})`;
+  ui.batchConvert.querySelectorAll('span span')[0].textContent = 'Clique novamente para escolher o destino';
+  setStatus(`${pendingBatchFiles.length} PDF(s) selecionado(s). Clique em “Escolher pasta e iniciar”.`);
+});
 function stopMetronome() {
   if (metronomeTimer) window.clearInterval(metronomeTimer);
   metronomeTimer = null;
