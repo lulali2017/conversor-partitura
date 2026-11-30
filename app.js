@@ -420,16 +420,20 @@ function pitchXml(symbol) {
 
 function symbolsToMusicXml(staffs) {
   const divisions = 480;
+  const measureCapacity = divisions * 4;
   let measureNumber = 1;
   let measure = '';
+  let measureDuration = 0;
   const measures = [];
   const closeMeasure = () => {
-    if (!measure.trim()) measure = `<note><rest/><duration>${divisions * 4}</duration><type>whole</type></note>`;
+    const remaining = Math.max(0, measureCapacity - measureDuration);
+    if (remaining > 0) measure += `<note><rest/><duration>${remaining}</duration><voice>1</voice><type>${remaining === measureCapacity ? 'whole' : 'quarter'}</type><staff>1</staff></note>`;
     const attributes = measureNumber === 1
       ? `<attributes><divisions>${divisions}</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><staff-details><staff-lines>6</staff-lines><staff-tuning line="1"><tuning-step>E</tuning-step><tuning-octave>4</tuning-octave></staff-tuning><staff-tuning line="2"><tuning-step>B</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="3"><tuning-step>G</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="4"><tuning-step>D</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="5"><tuning-step>A</tuning-step><tuning-octave>2</tuning-octave></staff-tuning><staff-tuning line="6"><tuning-step>E</tuning-step><tuning-octave>2</tuning-octave></staff-tuning></staff-details></attributes>`
       : '';
     measures.push(`<measure number="${measureNumber}">${attributes}${measure}</measure>`);
     measure = '';
+    measureDuration = 0;
     measureNumber += 1;
   };
   for (const staff of staffs) {
@@ -449,10 +453,14 @@ function symbolsToMusicXml(staffs) {
       const types = { 1: 'whole', 2: 'half', 4: 'quarter', 8: 'eighth', 16: '16th', 32: '32nd', 64: '64th', 128: '128th' };
       const type = types[denominator] || 'quarter';
       const isRest = rhythm.startsWith('rest_') || !pitchXml(symbol);
-      measure += `<note>${chord && !isRest ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><type>${type}</type>${dots}</note>`;
+      const isChordTone = chord && !isRest;
+      if (!isChordTone && measureDuration > 0 && measureDuration + duration > measureCapacity) closeMeasure();
+      measure += `<note>${isChordTone ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><voice>1</voice><type>${type}</type>${dots}<staff>1</staff></note>`;
+      if (!isChordTone) measureDuration += duration;
+      if (measureDuration >= measureCapacity) closeMeasure();
       chord = false;
     }
-    closeMeasure();
+    if (measure || measureDuration) closeMeasure();
   }
   return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Conversão experimental HOMR</work-title></work><identification><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
 }
