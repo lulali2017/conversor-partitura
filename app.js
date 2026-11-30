@@ -24,6 +24,7 @@ const ui = {
   progressDrag: $('#progress-drag'),
   batchConfirmActions: $('#batch-confirm-actions'), batchStart: $('#batch-start'), batchCancel: $('#batch-cancel'),
   progressCloseActions: $('#progress-close-actions'), progressClose: $('#progress-close'),
+  titleDialog: $('#title-dialog'), musicTitle: $('#music-title'), cancelTitle: $('#cancel-title'), confirmTitle: $('#confirm-title'),
   xmlDialog: $('#xml-dialog'), selectedNote: $('#selected-note'), noteStep: $('#note-step'),
   noteAlter: $('#note-alter'), noteOctave: $('#note-octave'), noteType: $('#note-type'),
   noteDown: $('#note-down'), noteUp: $('#note-up'),
@@ -52,6 +53,8 @@ let progressStartedAt = 0;
 let progressHideTimer = null;
 let loadedScore = null;
 let scoreBaseTempo = 120;
+let currentMusicTitle = 'Música sem título';
+let titleDialogResolve = null;
 
 const bibleMessages = [
   ['Confie no Senhor de todo o coração; Ele mostrará o caminho.', 'Provérbios 3:5–6'],
@@ -154,6 +157,7 @@ function joinUrl(base, file) {
 
 async function renderPdf(file) {
   if (!batchRunning) batchCancellationRequested = false;
+  currentMusicTitle = file.name.replace(/\.pdf$/i, '').trim() || 'Música sem título';
   setStatus('Lendo PDF…', false, 2);
   ui.convert.disabled = true;
   ui.pdfPages.replaceChildren();
@@ -189,7 +193,7 @@ function disposeScore() {
 }
 
 function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
-  const showSchoolBrand = xmlText.includes('ESCOLA DO PROF LUIS') && xmlText.includes('CONVERSÃO HOMR');
+  const showSchoolBrand = xmlText.includes('ESCOLA DO PROF LUIS') && xmlText.includes('<software>Conversor de Partitura');
   musicXml = xmlText;
   disposeScore();
   const bytes = new TextEncoder().encode(musicXml);
@@ -667,7 +671,8 @@ function symbolsToMusicXml(staffs) {
     }
     if (measure || measureDuration) closeMeasure();
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>CONVERSÃO HOMR</work-title></work><movement-title>CONVERSÃO HOMR</movement-title><identification><creator type="composer">ESCOLA DO PROF LUIS</creator><rights>ESCOLA DO PROF LUIS</rights><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><credit page="1"><credit-words justify="right" valign="top">ESCOLA DO PROF LUIS</credit-words></credit><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
+  const title = currentMusicTitle.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${title}</work-title></work><movement-title>${title}</movement-title><identification><creator type="composer">ESCOLA DO PROF LUIS</creator><rights>ESCOLA DO PROF LUIS</rights><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><credit page="1"><credit-words justify="right" valign="top">ESCOLA DO PROF LUIS</credit-words></credit><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
 }
 
 async function convertPdfToMusicXml() {
@@ -730,6 +735,20 @@ function downloadMusicXml() {
   link.download = 'partitura.musicxml';
   link.click();
   URL.revokeObjectURL(url);
+}
+
+function askMusicTitle(suggestedTitle) {
+  ui.musicTitle.value = suggestedTitle;
+  ui.titleDialog.showModal();
+  window.setTimeout(() => { ui.musicTitle.focus(); ui.musicTitle.select(); }, 0);
+  return new Promise((resolve) => { titleDialogResolve = resolve; });
+}
+
+function resolveMusicTitle(title) {
+  const resolve = titleDialogResolve;
+  titleDialogResolve = null;
+  if (ui.titleDialog.open) ui.titleDialog.close();
+  resolve?.(title);
 }
 
 function openCorrectionEditor() {
@@ -840,6 +859,17 @@ async function runSequentialConversion(files, directory) {
       setStatus(`Sequência ${index + 1} de ${files.length}: preparando ${file.name}…`, false, index / files.length * 100);
       try {
         await renderPdf(file);
+        const title = await askMusicTitle(currentMusicTitle);
+        if (batchCancellationRequested) break;
+        if (!title) {
+          pendingBatchFiles = pendingBatchFiles.filter((candidate) => candidate !== file);
+          pendingBatchFiles.push(file);
+          setStatus(`${file.name} ficou no fim da fila: nome não confirmado.`, false);
+          activeBatchFile = null;
+          updateBatchQueue();
+          continue;
+        }
+        currentMusicTitle = title;
         musicXml = '';
         await convertPdfToMusicXml();
         if (batchCancellationRequested) break;
@@ -921,10 +951,26 @@ function bindDropZone(zoneSelector, input, handler) {
 
 bindDropZone('#pdf-drop', ui.pdfInput, (file) => renderPdf(file).catch((error) => setStatus(error.message, true)));
 bindDropZone('#xml-drop', ui.xmlInput, async (file) => loadMusicXml(await file.text(), file.name));
-ui.convert.addEventListener('click', convertPdfToMusicXml);
+ui.convert.addEventListener('click', async () => {
+  const title = await askMusicTitle(currentMusicTitle);
+  if (!title) {
+    setStatus('Conversão cancelada: nome da música não confirmado.');
+    return;
+  }
+  currentMusicTitle = title;
+  convertPdfToMusicXml();
+});
+ui.confirmTitle.addEventListener('click', () => {
+  const title = ui.musicTitle.value.trim();
+  if (!title) { ui.musicTitle.focus(); return; }
+  resolveMusicTitle(title);
+});
+ui.cancelTitle.addEventListener('click', () => resolveMusicTitle(null));
+ui.titleDialog.addEventListener('cancel', (event) => { event.preventDefault(); resolveMusicTitle(null); });
 ui.download.addEventListener('click', downloadMusicXml);
 ui.clearAll.addEventListener('click', () => {
   batchCancellationRequested = true;
+  resolveMusicTitle(null);
   pendingBatchFiles = [];
   pendingBatchDirectory = null;
   activeBatchFile = null;
