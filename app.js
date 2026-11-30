@@ -8,6 +8,7 @@ const ui = {
   pdfInput: $('#pdf-input'), xmlInput: $('#xml-input'), pdfPages: $('#pdf-pages'),
   convert: $('#convert'), correct: $('#correct'), download: $('#download'), status: $('#status'), score: $('#score'),
   batchConvert: $('#batch-convert'), batchInput: $('#batch-input'),
+  batchQueue: $('#batch-queue'), batchFiles: $('#batch-files'),
   play: $('#play'), stop: $('#stop'),
   fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
   metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
@@ -54,6 +55,43 @@ let correctionMode = false;
 let correctionDocument = null;
 let correctionNote = null;
 let pendingBatchFiles = [];
+let activeBatchFile = null;
+
+function updateBatchQueue() {
+  ui.batchQueue.hidden = pendingBatchFiles.length === 0;
+  ui.batchFiles.replaceChildren(...pendingBatchFiles.map((file) => {
+    const row = document.createElement('div');
+    row.className = 'batch-file';
+    const name = document.createElement('span');
+    name.textContent = file.name;
+    const state = document.createElement('em');
+    state.textContent = file === activeBatchFile ? 'Convertendo…' : 'Aguardando';
+    row.append(name, state);
+    return row;
+  }));
+  const title = ui.batchConvert.querySelector('strong');
+  const subtitle = ui.batchConvert.querySelectorAll('span span')[0];
+  if (pendingBatchFiles.length) {
+    title.textContent = `Escolher pasta e iniciar (${pendingBatchFiles.length})`;
+    subtitle.textContent = 'Arraste mais PDFs ou clique para escolher o destino';
+  } else {
+    title.textContent = 'Converter vários PDFs';
+    subtitle.textContent = 'Arraste PDFs aqui para formar a fila';
+  }
+}
+
+function addBatchFiles(files) {
+  const known = new Set(pendingBatchFiles.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
+  for (const file of files) {
+    const key = `${file.name}:${file.size}:${file.lastModified}`;
+    if ((file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) && !known.has(key)) {
+      pendingBatchFiles.push(file);
+      known.add(key);
+    }
+  }
+  updateBatchQueue();
+  if (pendingBatchFiles.length) setStatus(`${pendingBatchFiles.length} PDF(s) na fila. Clique para escolher a pasta e iniciar.`);
+}
 
 function setStatus(message, error = false, progress = null, complete = false) {
   ui.status.textContent = message;
@@ -749,32 +787,46 @@ async function runSequentialConversion(files, directory) {
   if (!files.length) return;
   ui.batchConvert.disabled = true;
   let completed = 0;
+  const attempt = [...files];
+  const failed = [];
   try {
-    for (let index = 0; index < files.length; index += 1) {
-      const file = files[index];
+    for (let index = 0; index < attempt.length; index += 1) {
+      const file = attempt[index];
+      activeBatchFile = file;
+      updateBatchQueue();
       setStatus(`Sequência ${index + 1} de ${files.length}: preparando ${file.name}…`, false, index / files.length * 100);
-      await renderPdf(file);
-      musicXml = '';
-      await convertPdfToMusicXml();
-      if (!musicXml) throw new Error(`A conversão de ${file.name} não gerou MusicXML.`);
-      const output = new Blob([musicXml], { type: 'application/vnd.recordare.musicxml+xml' });
-      const outputName = `${file.name.replace(/\.pdf$/i, '')}.musicxml`;
-      const handle = await directory.getFileHandle(outputName, { create: true });
-      const writable = await handle.createWritable();
-      await writable.write(output);
-      await writable.close();
-      completed += 1;
+      try {
+        await renderPdf(file);
+        musicXml = '';
+        await convertPdfToMusicXml();
+        if (!musicXml) throw new Error(`A conversão de ${file.name} não gerou MusicXML.`);
+        const output = new Blob([musicXml], { type: 'application/vnd.recordare.musicxml+xml' });
+        const outputName = `${file.name.replace(/\.pdf$/i, '')}.musicxml`;
+        const handle = await directory.getFileHandle(outputName, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(output);
+        await writable.close();
+        completed += 1;
+        pendingBatchFiles = pendingBatchFiles.filter((candidate) => candidate !== file);
+      } catch (error) {
+        failed.push(file);
+        pendingBatchFiles = pendingBatchFiles.filter((candidate) => candidate !== file);
+        pendingBatchFiles.push(file);
+        setStatus(`${file.name} falhou e foi movido para o fim da fila. Continuando…`, true);
+      }
+      activeBatchFile = null;
+      updateBatchQueue();
     }
-    setStatus(`${completed} arquivo(s) convertido(s) e salvo(s) na pasta escolhida.`, false, 100, true);
-    window.alert(`Conversão em sequência concluída: ${completed} arquivo(s) salvo(s).`);
+    const ending = failed.length ? ` ${failed.length} falharam e ficaram no fim da fila.` : '';
+    setStatus(`${completed} arquivo(s) convertido(s) e salvo(s).${ending}`, failed.length > 0, 100, true);
+    window.alert(`Conversão concluída: ${completed} arquivo(s) salvo(s).${ending}`);
   } catch (error) {
     setStatus(`A sequência parou após ${completed} arquivo(s): ${error.message}`, true);
   } finally {
+    activeBatchFile = null;
     ui.batchConvert.disabled = false;
     ui.batchInput.value = '';
-    pendingBatchFiles = [];
-    ui.batchConvert.querySelector('strong').textContent = 'Converter vários PDFs';
-    ui.batchConvert.querySelectorAll('span span')[0].textContent = 'Modo sequencial com pasta de destino';
+    updateBatchQueue();
   }
 }
 
@@ -817,12 +869,17 @@ ui.batchConvert.addEventListener('click', () => {
   else ui.batchInput.click();
 });
 ui.batchInput.addEventListener('change', () => {
-  pendingBatchFiles = Array.from(ui.batchInput.files);
-  if (!pendingBatchFiles.length) return;
-  ui.batchConvert.querySelector('strong').textContent = `Escolher pasta e iniciar (${pendingBatchFiles.length})`;
-  ui.batchConvert.querySelectorAll('span span')[0].textContent = 'Clique novamente para escolher o destino';
-  setStatus(`${pendingBatchFiles.length} PDF(s) selecionado(s). Clique em “Escolher pasta e iniciar”.`);
+  addBatchFiles(Array.from(ui.batchInput.files));
 });
+['dragenter', 'dragover'].forEach((name) => ui.batchConvert.addEventListener(name, (event) => {
+  event.preventDefault();
+  ui.batchConvert.classList.add('drag');
+}));
+['dragleave', 'drop'].forEach((name) => ui.batchConvert.addEventListener(name, (event) => {
+  event.preventDefault();
+  ui.batchConvert.classList.remove('drag');
+}));
+ui.batchConvert.addEventListener('drop', (event) => addBatchFiles(Array.from(event.dataTransfer.files)));
 function stopMetronome() {
   if (metronomeTimer) window.clearInterval(metronomeTimer);
   metronomeTimer = null;

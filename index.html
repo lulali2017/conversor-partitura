@@ -34,6 +34,12 @@
     .drop input { position:absolute; width:1px; height:1px; opacity:0; }
     button.drop { width:100%; color:var(--text); font-weight:400; background:#0d1529; }
     body.light button.drop { color:var(--text); background:#f7f9fc; }
+    .batch-queue { margin:0 12px 12px; padding:10px; border:1px solid var(--line); border-radius:12px; background:#0a1225; }
+    .batch-queue[hidden] { display:none; }
+    .batch-queue strong { display:block; margin-bottom:7px; color:var(--brand); font-size:.8rem; }
+    .batch-file { display:flex; justify-content:space-between; gap:12px; padding:6px 7px; border-top:1px solid #26334e; color:var(--muted); font-size:.76rem; }
+    .batch-file:first-of-type { border-top:0; }
+    .batch-file em { color:var(--brand); font-style:normal; white-space:nowrap; }
     .icon { font-size:1.25rem; vertical-align:middle; }
     .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
     .fingering-toggle { display:flex; align-items:center; gap:8px; padding:.55rem .75rem; border:1px solid var(--line); border-radius:10px; color:var(--muted); font-size:.8rem; font-weight:700; cursor:pointer; }
@@ -127,6 +133,7 @@
         <label class="drop" id="xml-drop"><input id="xml-input" type="file" accept="application/vnd.recordare.musicxml+xml,application/xml,text/xml,.musicxml,.xml"><span><b class="icon">♫</b><strong>Abrir MusicXML existente</strong><span>Visualize e toque imediatamente</span></span></label>
         <button id="batch-convert" class="drop" type="button"><span><b class="icon">▤▤</b><strong>Converter vários PDFs</strong><span>Modo sequencial com pasta de destino</span></span></button><input id="batch-input" type="file" accept="application/pdf,.pdf" multiple hidden>
       </div>
+      <div id="batch-queue" class="batch-queue" hidden><strong>Fila de conversão</strong><div id="batch-files"></div></div>
     </section>
 
     <section class="panel">
