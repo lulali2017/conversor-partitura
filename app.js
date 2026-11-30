@@ -885,7 +885,7 @@ function restoreMetroPanelSize() {
     const saved = JSON.parse(localStorage.getItem('metroPanelSize'));
     if (!saved) return;
     ui.metroPanel.style.width = `${Math.min(window.innerWidth - 20, Math.max(360, saved.width))}px`;
-    ui.metroPanel.style.height = `${Math.min(window.innerHeight * 0.8, Math.max(92, saved.height))}px`;
+    ui.metroPanel.style.height = `${Math.min(window.innerHeight * 0.8, Math.max(112, saved.height))}px`;
   } catch { localStorage.removeItem('metroPanelSize'); }
 }
 
