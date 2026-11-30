@@ -426,20 +426,35 @@ function pitchXml(symbol) {
   return `<pitch><step>${match[1]}</step>${alter}<octave>${match[2]}</octave></pitch>`;
 }
 
-function guitarTechnicalXml(symbol) {
+function guitarPosition(symbol, previous = null) {
   const match = symbol.pitch?.match(/^([A-G])(\d)$/);
-  if (!match) return '';
+  if (!match) return null;
   const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const accidental = { '#': 1, '##': 2, b: -1, bb: -2 }[symbol.lift] || 0;
   const midi = (Number(match[2]) + 1) * 12 + semitones[match[1]] + accidental;
   const openStrings = [64, 59, 55, 50, 45, 40];
-  let best = null;
+  const candidates = [];
   openStrings.forEach((openMidi, index) => {
     const fret = midi - openMidi;
-    if (fret >= 0 && fret <= 24 && (!best || fret < best.fret)) best = { string: index + 1, fret };
+    if (fret >= 0 && fret <= 24) candidates.push({ string: index + 1, fret });
   });
-  if (!best) return '';
-  return `<notations><technical><string>${best.string}</string><fret>${best.fret}</fret></technical></notations>`;
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => {
+    const score = (position) => previous
+      ? Math.abs(position.fret - previous.fret) * 2 + Math.abs(position.string - previous.string) + position.fret * 0.03
+      : position.fret;
+    return score(a) - score(b);
+  });
+  return candidates[0];
+}
+
+function noteNotationsXml(symbol, position) {
+  const items = [];
+  if (position) items.push(`<technical><string>${position.string}</string><fret>${position.fret}</fret></technical>`);
+  const slur = symbol.slur || '';
+  if (slur.includes('slurStop')) items.push('<slur type="stop" number="1"/>');
+  if (slur.includes('slurStart')) items.push('<slur type="start" number="1"/>');
+  return items.length ? `<notations>${items.join('')}</notations>` : '';
 }
 
 function symbolsToMusicXml(staffs) {
@@ -474,6 +489,7 @@ function symbolsToMusicXml(staffs) {
   for (const staff of staffs) {
     let chord = false;
     let hasChordAnchor = false;
+    let previousGuitarPosition = null;
     for (const symbol of staff) {
       const rhythm = symbol.rhythm || '';
       if (rhythm === 'chord') { chord = true; continue; }
@@ -494,8 +510,10 @@ function symbolsToMusicXml(staffs) {
         closeMeasure();
         hasChordAnchor = false;
       }
-      const technical = isRest ? '' : guitarTechnicalXml(symbol);
-      measure += `<note>${isChordTone ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><voice>1</voice><type>${type}</type>${dots}<staff>1</staff>${technical}</note>`;
+      const guitarPositionForNote = isRest ? null : guitarPosition(symbol, previousGuitarPosition);
+      const notations = noteNotationsXml(symbol, guitarPositionForNote);
+      measure += `<note>${isChordTone ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><voice>1</voice><type>${type}</type>${dots}<staff>1</staff>${notations}</note>`;
+      if (guitarPositionForNote) previousGuitarPosition = guitarPositionForNote;
       if (!isChordTone) {
         measureDuration += duration;
         hasChordAnchor = !isRest;
