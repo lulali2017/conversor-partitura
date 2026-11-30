@@ -19,6 +19,10 @@
     .privacy { display:inline-flex; gap:.5rem; align-items:center; margin-top:1rem; padding:.55rem .8rem; border:1px solid #2a4961; border-radius:999px; color:#bcefdc; background:#102437; font-size:.85rem; }
     .header-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
     .header-tools .privacy { margin-top:0; }
+    .bible-message { margin-top:18px; padding:14px 18px; border:1px solid #3c6b61; border-radius:14px; background:linear-gradient(135deg,#10283a,#17392f); color:#e8fff6; box-shadow:0 10px 25px #0003,inset 0 1px 0 #ffffff18; text-align:center; transition:opacity .35s,transform .35s; }
+    .bible-message.changing { opacity:0; transform:translateY(-4px); }
+    .bible-message span { display:block; font-size:.96rem; line-height:1.45; }
+    .bible-message strong { display:block; margin-top:5px; color:#79e7c1; font-size:.78rem; }
     .view-button { color:var(--text); background:var(--panel); border:1px solid var(--line); padding:.55rem .75rem; }
     main { display:grid; gap:18px; padding-bottom:48px; }
     .panel { background:color-mix(in srgb,var(--panel) 94%,transparent); border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 18px 60px #0004; }
@@ -125,6 +129,7 @@
     <h1>Da partitura impressa ao violão.</h1>
     <p class="lead">Abra um PDF, converta para MusicXML e estude com partitura, tablatura e reprodução sincronizada — sem enviar sua música para um servidor.</p>
     <div class="header-tools"><div class="privacy">● Processamento local e privado</div></div>
+    <div id="bible-message" class="bible-message"><span id="bible-text"></span><strong id="bible-reference"></strong></div>
   </header>
 
   <main class="shell">
@@ -139,7 +144,7 @@
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><label class="fingering-toggle" for="fingering-mode"><input id="fingering-mode" type="checkbox" checked role="switch"><span id="fingering-label">Posição da mão</span></label><button id="convert" disabled>Conversão</button><button id="correct" class="secondary" disabled>Corrigir</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
+      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><label class="fingering-toggle" for="show-tab"><input id="show-tab" type="checkbox" checked role="switch"><span>Mostrar tablatura</span></label><label class="fingering-toggle" for="fingering-mode"><input id="fingering-mode" type="checkbox" checked role="switch"><span id="fingering-label">Posição da mão</span></label><button id="convert" disabled>Conversão</button><button id="correct" class="secondary" disabled>Corrigir</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
       <div class="workspace">
         <div class="preview"><div id="pdf-pages"><div class="empty">As páginas do PDF aparecerão aqui.</div></div></div>
         <div class="score-side">

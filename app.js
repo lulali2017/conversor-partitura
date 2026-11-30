@@ -11,6 +11,7 @@ const ui = {
   batchQueue: $('#batch-queue'), batchFiles: $('#batch-files'),
   play: $('#play'), stop: $('#stop'),
   fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
+  showTab: $('#show-tab'), bibleMessage: $('#bible-message'), bibleText: $('#bible-text'), bibleReference: $('#bible-reference'),
   metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
   metroPitch: $('#metro-pitch'), metroVolume: $('#metro-volume'), metroLight: $('#metro-light'),
   notesVolume: $('#notes-volume'),
@@ -50,6 +51,29 @@ let progressStartedAt = 0;
 let progressHideTimer = null;
 let loadedScore = null;
 let scoreBaseTempo = 120;
+
+const bibleMessages = [
+  ['Confie no Senhor de todo o coração; Ele mostrará o caminho.', 'Provérbios 3:5–6'],
+  ['Tudo tem o seu tempo e cada propósito tem a sua hora.', 'Eclesiastes 3:1'],
+  ['O Senhor é minha força e meu cântico.', 'Salmos 118:14'],
+  ['Que tudo o que respira louve ao Senhor.', 'Salmos 150:6'],
+  ['A alegria do Senhor é a nossa força.', 'Neemias 8:10'],
+  ['Entregue o seu caminho ao Senhor, confie nele e Ele agirá.', 'Salmos 37:5'],
+  ['Façam tudo com amor.', '1 Coríntios 16:14'],
+  ['A fé torna possível caminhar mesmo sem enxergar todo o caminho.', 'Hebreus 11:1'],
+  ['O amor é paciente, bondoso e perseverante.', '1 Coríntios 13:4–7'],
+  ['Deus é nosso refúgio e fortaleza, auxílio sempre presente.', 'Salmos 46:1']
+];
+let bibleMessageIndex = Math.floor(Math.random() * bibleMessages.length);
+
+function showNextBibleMessage(first = false) {
+  if (!first) bibleMessageIndex = (bibleMessageIndex + 1) % bibleMessages.length;
+  ui.bibleMessage.classList.add('changing');
+  window.setTimeout(() => {
+    [ui.bibleText.textContent, ui.bibleReference.textContent] = bibleMessages[bibleMessageIndex];
+    ui.bibleMessage.classList.remove('changing');
+  }, first ? 0 : 350);
+}
 let metronomeBeatsPerBar = 4;
 let lastScoreBeatKey = '';
 let correctionMode = false;
@@ -168,7 +192,7 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
       fontDirectory: 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.6.3/dist/font/',
       engine: 'svg'
     },
-    display: { staveProfile: alphaTab.StaveProfile.ScoreTab, layoutMode: alphaTab.LayoutMode.Page },
+    display: { staveProfile: ui.showTab.checked ? alphaTab.StaveProfile.ScoreTab : alphaTab.StaveProfile.Score, layoutMode: alphaTab.LayoutMode.Page },
     player: {
       enablePlayer: true,
       enableCursor: true,
@@ -1008,6 +1032,12 @@ ui.fingeringMode.addEventListener('change', () => {
     loadMusicXml(symbolsToMusicXml(decodedStaffs), 'conversao.musicxml');
   }
 });
+ui.showTab.addEventListener('change', () => {
+  if (!alphaTabApi) return;
+  alphaTabApi.settings.display.staveProfile = ui.showTab.checked ? alphaTab.StaveProfile.ScoreTab : alphaTab.StaveProfile.Score;
+  alphaTabApi.updateSettings();
+  alphaTabApi.render();
+});
 ui.metroMode.addEventListener('change', () => {
   if (ui.metroMode.value === 'sound') {
     audioContext ||= new AudioContext();
@@ -1101,6 +1131,8 @@ ui.progressDrag.addEventListener('pointerdown', (event) => {
   ui.progressDrag.addEventListener('pointercancel', end, { once: true });
 });
 ui.progressDrag.addEventListener('dblclick', centerProgressBox);
+showNextBibleMessage(true);
+window.setInterval(showNextBibleMessage, 12000);
 restoreProgressPosition();
 
 function resetMetroPanelPosition() {
