@@ -12,6 +12,7 @@ const ui = {
   metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
   metroPitch: $('#metro-pitch'), metroVolume: $('#metro-volume'), metroLight: $('#metro-light'),
   notesVolume: $('#notes-volume'),
+  themeToggle: $('#theme-toggle'), zoomOut: $('#zoom-out'), zoomReset: $('#zoom-reset'), zoomIn: $('#zoom-in'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
 
@@ -28,6 +29,7 @@ let metronomeTimer = null;
 let metronomeBeat = 0;
 let audioContext = null;
 let isPlayerPlaying = false;
+let scoreZoom = 100;
 
 function setStatus(message, error = false) {
   ui.status.textContent = message;
@@ -681,3 +683,23 @@ ui.metroBpm.addEventListener('input', startMetronome);
 ui.notesVolume.addEventListener('input', () => {
   if (alphaTabApi) alphaTabApi.masterVolume = Number(ui.notesVolume.value) / 100;
 });
+
+function setScoreZoom(value) {
+  scoreZoom = Math.min(200, Math.max(50, value));
+  ui.score.style.zoom = scoreZoom / 100;
+  ui.zoomReset.textContent = `Zoom ${scoreZoom}%`;
+}
+
+ui.zoomOut.addEventListener('click', () => setScoreZoom(scoreZoom - 10));
+ui.zoomIn.addEventListener('click', () => setScoreZoom(scoreZoom + 10));
+ui.zoomReset.addEventListener('click', () => setScoreZoom(100));
+ui.themeToggle.addEventListener('click', () => {
+  const light = document.body.classList.toggle('light');
+  ui.themeToggle.textContent = light ? '☾ Tema escuro' : '☀ Tema claro';
+  localStorage.setItem('theme', light ? 'light' : 'dark');
+});
+
+if (localStorage.getItem('theme') === 'light') {
+  document.body.classList.add('light');
+  ui.themeToggle.textContent = '☾ Tema escuro';
+}

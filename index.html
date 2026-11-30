@@ -9,6 +9,7 @@
     :root { color-scheme: dark; --bg:#0b1020; --panel:#121a30; --line:#283554; --text:#edf2ff; --muted:#9da9c7; --brand:#65e6bb; --brand2:#77a6ff; --danger:#ff8a9b; }
     * { box-sizing: border-box; }
     body { margin:0; min-height:100vh; font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif; background:radial-gradient(circle at 80% -10%,#20335d 0,transparent 34%),var(--bg); color:var(--text); }
+    body.light { --bg:#edf2f8; --panel:#fff; --line:#c8d2e1; --text:#172238; --muted:#53617a; background:radial-gradient(circle at 80% -10%,#cfe0ff 0,transparent 34%),var(--bg); }
     button,input,select { font:inherit; }
     .shell { width:min(1180px,calc(100% - 32px)); margin:auto; }
     header { padding:46px 0 24px; }
@@ -16,6 +17,9 @@
     h1 { font-size:clamp(2rem,5vw,4.4rem); letter-spacing:-.055em; line-height:.96; max-width:850px; margin:.55rem 0 1rem; }
     .lead { max-width:720px; color:var(--muted); font-size:1.05rem; line-height:1.65; }
     .privacy { display:inline-flex; gap:.5rem; align-items:center; margin-top:1rem; padding:.55rem .8rem; border:1px solid #2a4961; border-radius:999px; color:#bcefdc; background:#102437; font-size:.85rem; }
+    .header-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
+    .header-tools .privacy { margin-top:0; }
+    .view-button { color:var(--text); background:var(--panel); border:1px solid var(--line); padding:.55rem .75rem; }
     main { display:grid; gap:18px; padding-bottom:48px; }
     .panel { background:color-mix(in srgb,var(--panel) 94%,transparent); border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 18px 60px #0004; }
     .panel-head { padding:18px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
@@ -23,6 +27,8 @@
     .upload-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:20px; }
     .drop { min-height:190px; display:grid; place-items:center; text-align:center; border:1px dashed #496080; border-radius:16px; padding:24px; cursor:pointer; transition:.2s; background:#0d1529; }
     .drop:hover,.drop.drag { border-color:var(--brand); background:#102238; transform:translateY(-1px); }
+    body.light .drop { background:#f7f9fc; }
+    body.light .drop:hover,body.light .drop.drag { background:#e8f7f2; }
     .drop strong { display:block; margin:.6rem 0 .35rem; }
     .drop span { color:var(--muted); font-size:.88rem; }
     .drop input { position:absolute; width:1px; height:1px; opacity:0; }
@@ -37,6 +43,7 @@
     .status.error { color:var(--danger); }
     .workspace { display:grid; grid-template-columns:minmax(300px,.78fr) minmax(420px,1.22fr); min-height:580px; }
     .preview { border-right:1px solid var(--line); background:#0c1324; min-width:0; }
+    body.light .preview { background:#dfe6f0; }
     #pdf-pages { padding:14px; display:grid; gap:14px; max-height:780px; overflow:auto; }
     #pdf-pages canvas { display:block; width:100%; height:auto; background:white; border-radius:5px; box-shadow:0 6px 20px #0008; }
     .empty { color:var(--muted); min-height:320px; display:grid; place-items:center; text-align:center; padding:30px; }
@@ -47,7 +54,8 @@
     .score-toolbar input { width:110px; accent-color:#1e8669; }
     .metronome-toolbar { position:fixed; right:18px; bottom:18px; z-index:20; width:min(620px,calc(100vw - 36px)); padding:12px; background:#f3f4f7f2; display:flex; align-items:center; flex-wrap:wrap; gap:10px; border:1px solid #aeb5c3; border-radius:14px; color:#182033; font-size:.76rem; box-shadow:0 14px 38px #0007; backdrop-filter:blur(9px); }
     .metronome-toolbar label { display:flex; align-items:center; gap:5px; font-weight:700; }
-    .metronome-toolbar select,.metronome-toolbar input[type="number"] { border:1px solid #aeb5c3; border-radius:7px; padding:.35rem; background:#fff; }
+    .metronome-toolbar select,.metronome-toolbar input[type="number"] { border:1px solid #8d99ad; border-radius:7px; padding:.35rem; background:#fff; color:#111827; color-scheme:light; }
+    .metronome-toolbar option { background:#fff; color:#111827; }
     .metronome-toolbar input[type="range"] { width:82px; accent-color:#1e8669; }
     .metro-light { width:15px; height:15px; border-radius:50%; background:#9aa3b5; box-shadow:0 0 0 3px #d9dde5; transition:background .06s,transform .06s; }
     .metro-light.active { background:#24c99a; transform:scale(1.22); }
@@ -68,7 +76,7 @@
     <div class="eyebrow">OMR no navegador</div>
     <h1>Da partitura impressa ao violão.</h1>
     <p class="lead">Abra um PDF, converta para MusicXML e estude com partitura, tablatura e reprodução sincronizada — sem enviar sua música para um servidor.</p>
-    <div class="privacy">● Processamento local e privado</div>
+    <div class="header-tools"><div class="privacy">● Processamento local e privado</div><button id="theme-toggle" class="view-button" type="button">☀ Tema claro</button><button id="zoom-out" class="view-button" type="button" aria-label="Diminuir partitura">−</button><button id="zoom-reset" class="view-button" type="button">Zoom 100%</button><button id="zoom-in" class="view-button" type="button" aria-label="Aumentar partitura">＋</button></div>
   </header>
 
   <main class="shell">
