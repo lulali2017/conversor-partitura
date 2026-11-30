@@ -24,15 +24,15 @@
     .panel { background:color-mix(in srgb,var(--panel) 94%,transparent); border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 18px 60px #0004; }
     .panel-head { padding:18px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
     .panel-head h2 { font-size:1rem; margin:0; }
-    .upload-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:20px; }
-    .drop { min-height:190px; display:grid; place-items:center; text-align:center; border:1px dashed #496080; border-radius:16px; padding:24px; cursor:pointer; transition:.2s; background:#0d1529; }
+    .upload-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px; }
+    .drop { min-height:82px; display:grid; place-items:center; text-align:center; border:1px dashed #496080; border-radius:13px; padding:10px; cursor:pointer; transition:.2s; background:#0d1529; }
     .drop:hover,.drop.drag { border-color:var(--brand); background:#102238; transform:translateY(-1px); }
     body.light .drop { background:#f7f9fc; }
     body.light .drop:hover,body.light .drop.drag { background:#e8f7f2; }
-    .drop strong { display:block; margin:.6rem 0 .35rem; }
+    .drop strong { display:inline; margin-left:.45rem; }
     .drop span { color:var(--muted); font-size:.88rem; }
     .drop input { position:absolute; width:1px; height:1px; opacity:0; }
-    .icon { font-size:2rem; }
+    .icon { font-size:1.25rem; vertical-align:middle; }
     .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
     .fingering-toggle { display:flex; align-items:center; gap:8px; padding:.55rem .75rem; border:1px solid var(--line); border-radius:10px; color:var(--muted); font-size:.8rem; font-weight:700; cursor:pointer; }
     .fingering-toggle input { width:36px; height:20px; accent-color:var(--brand); cursor:pointer; }
@@ -81,9 +81,17 @@
     .progress-drag:active { cursor:grabbing; }
     .progress-drag small { color:#66867c; font-weight:600; }
     .progress-message { font-size:1rem; line-height:1.45; font-weight:650; }
+    .progress-note { margin-top:12px; padding:9px 11px; border-radius:10px; background:#fff8d9; border:1px solid #ead58a; color:#655018; font-size:.76rem; line-height:1.4; }
     .progress-meta { display:flex; justify-content:space-between; margin-top:8px; color:#55736a; font-size:.72rem; }
     .progress-track { height:12px; margin-top:10px; overflow:hidden; border:1px solid #9bcfc0; border-radius:999px; background:#c9ddd7; box-shadow:inset 0 2px 4px #315c5040; }
     .progress-bar { height:100%; width:0; border-radius:inherit; background:linear-gradient(180deg,#9fc7ff 0%,#61a8ff 42%,#5fe0b7 48%,#35bd91 100%); box-shadow:inset 0 2px 2px #ffffffaa,0 0 8px #55d5aa88; transition:width .25s; }
+    .xml-dialog { width:min(900px,calc(100vw - 30px)); border:1px solid var(--line); border-radius:18px; padding:0; color:var(--text); background:var(--panel); box-shadow:0 25px 70px #0009; }
+    .xml-dialog::backdrop { background:#050914aa; backdrop-filter:blur(3px); }
+    .xml-dialog header { padding:16px 18px; border-bottom:1px solid var(--line); }
+    .xml-dialog h2 { margin:0 0 5px; font-size:1rem; }
+    .xml-dialog p { margin:0; color:var(--muted); font-size:.8rem; }
+    .xml-editor { display:block; width:calc(100% - 36px); min-height:50vh; margin:16px 18px; padding:12px; resize:vertical; border:1px solid var(--line); border-radius:10px; background:#071023; color:#eaf0ff; font:12px/1.45 Consolas,monospace; }
+    .dialog-actions { display:flex; justify-content:flex-end; gap:10px; padding:0 18px 18px; }
     #score { min-height:480px; padding:16px; overflow:auto; }
     .model-config { padding:18px 20px; display:grid; gap:12px; }
     .model-config summary { cursor:pointer; font-weight:800; }
@@ -114,10 +122,7 @@
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><label class="fingering-toggle" for="fingering-mode"><input id="fingering-mode" type="checkbox" checked role="switch"><span id="fingering-label">Posição da mão</span></label><button id="convert" disabled>Analisar PDF</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
-      <div id="omr-notice" style="padding:12px 20px;border-bottom:1px solid var(--line);background:#251f12;color:#f4d78b;font-size:.88rem;line-height:1.5">
-        Conversão experimental: revise o MusicXML gerado. Detecção, dewarp, vozes, compassos e tablatura ainda podem exigir correções enquanto o pipeline original é portado.
-      </div>
+      <div class="panel-head"><h2>2. Prévia e resultado</h2><div class="actions"><label class="fingering-toggle" for="fingering-mode"><input id="fingering-mode" type="checkbox" checked role="switch"><span id="fingering-label">Posição da mão</span></label><button id="convert" disabled>Conversão</button><button id="correct" class="secondary" disabled>Corrigir</button><button id="download" class="secondary" disabled>Baixar .musicxml</button></div></div>
       <div class="workspace">
         <div class="preview"><div id="pdf-pages"><div class="empty">As páginas do PDF aparecerão aqui.</div></div></div>
         <div class="score-side">
@@ -157,7 +162,9 @@
     </section>
   </main>
 
-  <aside id="progress-float" class="progress-float" hidden aria-live="polite"><div id="progress-drag" class="progress-drag" title="Arraste para mover; clique duas vezes para centralizar"><span>⠿ Processamento</span><small>arraste para mover</small></div><div id="progress-message" class="progress-message">Preparando…</div><div class="progress-meta"><span id="progress-percent">0%</span><span id="progress-eta">Calculando tempo…</span></div><div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div></aside>
+  <aside id="progress-float" class="progress-float" hidden aria-live="polite"><div id="progress-drag" class="progress-drag" title="Arraste para mover; clique duas vezes para centralizar"><span>⠿ Processamento</span><small>arraste para mover</small></div><div id="progress-message" class="progress-message">Preparando…</div><div class="progress-meta"><span id="progress-percent">0%</span><span id="progress-eta">Calculando tempo…</span></div><div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div><div class="progress-note">A conversão automática pode precisar de correções. Quando terminar, use o botão <strong>Corrigir</strong>.</div></aside>
+
+  <dialog id="xml-dialog" class="xml-dialog"><header><h2>Corrigir MusicXML</h2><p>Edite o conteúdo e aplique. O sistema verifica se o XML continua válido antes de redesenhar a partitura.</p></header><textarea id="xml-editor" class="xml-editor" spellcheck="false"></textarea><div class="dialog-actions"><button id="cancel-correction" class="secondary" type="button">Cancelar</button><button id="apply-correction" type="button">Aplicar correção</button></div></dialog>
 
   <footer class="shell">Projeto público sob <a href="LICENSE">AGPL-3.0</a>. O motor OMR é baseado no projeto open-source <a href="https://github.com/liebharc/homr" rel="noreferrer">HOMR</a>, de Christoph Liebhauser e contribuidores. Visualização por <a href="https://www.alphatab.net/" rel="noreferrer">alphaTab</a>.</footer>
 

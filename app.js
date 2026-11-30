@@ -6,7 +6,7 @@ ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/di
 const $ = (selector) => document.querySelector(selector);
 const ui = {
   pdfInput: $('#pdf-input'), xmlInput: $('#xml-input'), pdfPages: $('#pdf-pages'),
-  convert: $('#convert'), download: $('#download'), status: $('#status'), score: $('#score'),
+  convert: $('#convert'), correct: $('#correct'), download: $('#download'), status: $('#status'), score: $('#score'),
   play: $('#play'), stop: $('#stop'),
   fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
   metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
@@ -19,6 +19,8 @@ const ui = {
   progressFloat: $('#progress-float'), progressMessage: $('#progress-message'),
   progressPercent: $('#progress-percent'), progressEta: $('#progress-eta'), progressBar: $('#progress-bar'),
   progressDrag: $('#progress-drag'),
+  xmlDialog: $('#xml-dialog'), xmlEditor: $('#xml-editor'),
+  cancelCorrection: $('#cancel-correction'), applyCorrection: $('#apply-correction'),
   modelBase: $('#model-base'), segnetName: $('#segnet-name'), encoderName: $('#encoder-name'), decoderName: $('#decoder-name')
 };
 
@@ -83,7 +85,7 @@ async function renderPdf(file) {
   pageCanvases = [];
   staffContexts = [];
   ui.convert.dataset.done = '';
-  ui.convert.textContent = 'Analisar PDF';
+  ui.convert.textContent = 'Conversão';
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     setStatus(`Renderizando página ${pageNumber} de ${pdf.numPages}…`, false, 5 + (pageNumber - 1) / pdf.numPages * 90);
@@ -146,6 +148,7 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
     alphaTabApi.metronomeVolume = 0;
     alphaTabApi.playbackSpeed = 1;
     ui.download.disabled = false;
+    ui.correct.disabled = false;
     ui.play.disabled = false;
     ui.stop.disabled = false;
     setStatus(`${filename} carregado`, false, 100, true);
@@ -585,7 +588,7 @@ function symbolsToMusicXml(staffs) {
     }
     if (measure || measureDuration) closeMeasure();
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Conversão experimental HOMR</work-title></work><identification><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Conversão HOMR</work-title></work><identification><encoding><software>Conversor de Partitura — HOMR no navegador</software></encoding></identification><part-list><score-part id="P1"><part-name>Violão</part-name><score-instrument id="P1-I1"><instrument-name>Acoustic Guitar</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>25</midi-program></midi-instrument></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
 }
 
 async function convertPdfToMusicXml() {
@@ -617,12 +620,12 @@ async function convertPdfToMusicXml() {
     paintStaffGroups(pageCanvases[0], staffGroups);
     if (decodedStaffs.length) {
       const generatedXml = symbolsToMusicXml(decodedStaffs);
-      loadMusicXml(generatedXml, 'conversao-experimental.musicxml');
+      loadMusicXml(generatedXml, 'conversao.musicxml');
     }
     ui.convert.dataset.done = 'true';
-    ui.convert.textContent = 'Conversão experimental pronta';
+    ui.convert.textContent = 'Conversão';
     const totalSymbols = decodedStaffs.reduce((sum, staff) => sum + staff.length, 0);
-    setStatus(`${decodedStaffs.length} pauta(s) decodificada(s), ${totalSymbols} símbolo(s); MusicXML experimental gerado.`, false, 100, true);
+    setStatus(`${decodedStaffs.length} pauta(s) decodificada(s), ${totalSymbols} símbolo(s); MusicXML gerado.`, false, 100, true);
   } catch (error) {
     const detail = String(error?.message || error || 'Falha desconhecida');
     const missingModel = /failed to load|external data|404|not found|fetch/i.test(detail);
@@ -647,6 +650,24 @@ function downloadMusicXml() {
   URL.revokeObjectURL(url);
 }
 
+function openCorrectionEditor() {
+  if (!musicXml) return;
+  ui.xmlEditor.value = musicXml;
+  ui.xmlDialog.showModal();
+}
+
+function applyCorrection() {
+  const corrected = ui.xmlEditor.value.trim();
+  const documentXml = new DOMParser().parseFromString(corrected, 'application/xml');
+  const invalid = documentXml.querySelector('parsererror') || !documentXml.documentElement?.localName?.startsWith('score-');
+  if (invalid) {
+    setStatus('A correção não foi aplicada porque o MusicXML contém um erro de estrutura.', true);
+    return;
+  }
+  ui.xmlDialog.close();
+  loadMusicXml(corrected, 'partitura-corrigida.musicxml');
+}
+
 function bindDropZone(zoneSelector, input, handler) {
   const zone = $(zoneSelector);
   ['dragenter', 'dragover'].forEach((name) => zone.addEventListener(name, (event) => { event.preventDefault(); zone.classList.add('drag'); }));
@@ -659,6 +680,9 @@ bindDropZone('#pdf-drop', ui.pdfInput, (file) => renderPdf(file).catch((error) =
 bindDropZone('#xml-drop', ui.xmlInput, async (file) => loadMusicXml(await file.text(), file.name));
 ui.convert.addEventListener('click', convertPdfToMusicXml);
 ui.download.addEventListener('click', downloadMusicXml);
+ui.correct.addEventListener('click', openCorrectionEditor);
+ui.cancelCorrection.addEventListener('click', () => ui.xmlDialog.close());
+ui.applyCorrection.addEventListener('click', applyCorrection);
 function stopMetronome() {
   if (metronomeTimer) window.clearInterval(metronomeTimer);
   metronomeTimer = null;
@@ -762,7 +786,7 @@ ui.stop.addEventListener('click', () => alphaTabApi?.stop());
 ui.fingeringMode.addEventListener('change', () => {
   ui.fingeringLabel.textContent = ui.fingeringMode.checked ? 'Posição da mão' : 'Menor casa';
   if (decodedStaffs.length) {
-    loadMusicXml(symbolsToMusicXml(decodedStaffs), 'conversao-experimental.musicxml');
+    loadMusicXml(symbolsToMusicXml(decodedStaffs), 'conversao.musicxml');
   }
 });
 ui.metroMode.addEventListener('change', () => {
