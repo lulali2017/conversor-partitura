@@ -21,6 +21,7 @@ const ui = {
   progressFloat: $('#progress-float'), progressMessage: $('#progress-message'),
   progressPercent: $('#progress-percent'), progressEta: $('#progress-eta'), progressBar: $('#progress-bar'),
   progressDrag: $('#progress-drag'),
+  batchConfirmActions: $('#batch-confirm-actions'), batchStart: $('#batch-start'), batchCancel: $('#batch-cancel'),
   xmlDialog: $('#xml-dialog'), selectedNote: $('#selected-note'), noteStep: $('#note-step'),
   noteAlter: $('#note-alter'), noteOctave: $('#note-octave'), noteType: $('#note-type'),
   noteDown: $('#note-down'), noteUp: $('#note-up'),
@@ -56,6 +57,7 @@ let correctionDocument = null;
 let correctionNote = null;
 let pendingBatchFiles = [];
 let activeBatchFile = null;
+let pendingBatchDirectory = null;
 
 function updateBatchQueue() {
   ui.batchQueue.hidden = pendingBatchFiles.length === 0;
@@ -72,8 +74,8 @@ function updateBatchQueue() {
   const title = ui.batchConvert.querySelector('strong');
   const subtitle = ui.batchConvert.querySelectorAll('span span')[0];
   if (pendingBatchFiles.length) {
-    title.textContent = `Escolher pasta e iniciar (${pendingBatchFiles.length})`;
-    subtitle.textContent = 'Arraste mais PDFs ou clique para escolher o destino';
+    title.textContent = `Escolher pasta (${pendingBatchFiles.length})`;
+    subtitle.textContent = 'Arraste mais PDFs ou clique para escolher onde salvar';
   } else {
     title.textContent = 'Converter vários PDFs';
     subtitle.textContent = 'Arraste PDFs aqui para formar a fila';
@@ -90,7 +92,7 @@ function addBatchFiles(files) {
     }
   }
   updateBatchQueue();
-  if (pendingBatchFiles.length) setStatus(`${pendingBatchFiles.length} PDF(s) na fila. Clique para escolher a pasta e iniciar.`);
+  if (pendingBatchFiles.length) setStatus(`${pendingBatchFiles.length} PDF(s) na fila. Agora clique para escolher onde serão salvos.`);
 }
 
 function setStatus(message, error = false, progress = null, complete = false) {
@@ -837,7 +839,14 @@ async function chooseBatchDirectoryAndRun() {
   }
   try {
     const directory = await window.showDirectoryPicker({ mode: 'readwrite' });
-    await runSequentialConversion(pendingBatchFiles, directory);
+    pendingBatchDirectory = directory;
+    ui.progressFloat.hidden = false;
+    ui.progressFloat.classList.remove('error');
+    ui.progressMessage.textContent = `Os arquivos serão salvos na pasta “${directory.name}”.`;
+    ui.progressPercent.textContent = `${pendingBatchFiles.length} arquivo(s)`;
+    ui.progressEta.textContent = 'Pronto para começar';
+    ui.progressBar.style.width = '0%';
+    ui.batchConfirmActions.hidden = false;
   } catch (error) {
     if (error.name !== 'AbortError') setStatus(`Não foi possível abrir a pasta: ${error.message}`, true);
   }
@@ -870,6 +879,19 @@ ui.batchConvert.addEventListener('click', () => {
 });
 ui.batchInput.addEventListener('change', () => {
   addBatchFiles(Array.from(ui.batchInput.files));
+});
+ui.batchStart.addEventListener('click', async () => {
+  if (!pendingBatchDirectory || !pendingBatchFiles.length) return;
+  const directory = pendingBatchDirectory;
+  pendingBatchDirectory = null;
+  ui.batchConfirmActions.hidden = true;
+  await runSequentialConversion([...pendingBatchFiles], directory);
+});
+ui.batchCancel.addEventListener('click', () => {
+  pendingBatchDirectory = null;
+  ui.batchConfirmActions.hidden = true;
+  ui.progressFloat.hidden = true;
+  setStatus('Clique em “Escolher pasta” para indicar outro destino.');
 });
 ['dragenter', 'dragover'].forEach((name) => ui.batchConvert.addEventListener(name, (event) => {
   event.preventDefault();
