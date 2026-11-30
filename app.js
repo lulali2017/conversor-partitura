@@ -744,13 +744,6 @@ function applyCorrection() {
   loadMusicXml(corrected, 'partitura-corrigida.musicxml');
 }
 
-async function musicXmlToMxl(xml) {
-  const zip = new JSZip();
-  zip.file('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>');
-  zip.file('score.musicxml', xml);
-  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-}
-
 async function runSequentialConversion(files) {
   if (!files.length) return;
   if (!window.showDirectoryPicker) {
@@ -774,11 +767,11 @@ async function runSequentialConversion(files) {
       musicXml = '';
       await convertPdfToMusicXml();
       if (!musicXml) throw new Error(`A conversão de ${file.name} não gerou MusicXML.`);
-      const mxl = await musicXmlToMxl(musicXml);
-      const outputName = `${file.name.replace(/\.pdf$/i, '')}.mxl`;
+      const output = new Blob([musicXml], { type: 'application/vnd.recordare.musicxml+xml' });
+      const outputName = `${file.name.replace(/\.pdf$/i, '')}.musicxml`;
       const handle = await directory.getFileHandle(outputName, { create: true });
       const writable = await handle.createWritable();
-      await writable.write(mxl);
+      await writable.write(output);
       await writable.close();
       completed += 1;
     }
