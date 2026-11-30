@@ -418,6 +418,22 @@ function pitchXml(symbol) {
   return `<pitch><step>${match[1]}</step>${alter}<octave>${match[2]}</octave></pitch>`;
 }
 
+function guitarTechnicalXml(symbol) {
+  const match = symbol.pitch?.match(/^([A-G])(\d)$/);
+  if (!match) return '';
+  const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const accidental = { '#': 1, '##': 2, b: -1, bb: -2 }[symbol.lift] || 0;
+  const midi = (Number(match[2]) + 1) * 12 + semitones[match[1]] + accidental;
+  const openStrings = [64, 59, 55, 50, 45, 40];
+  let best = null;
+  openStrings.forEach((openMidi, index) => {
+    const fret = midi - openMidi;
+    if (fret >= 0 && fret <= 24 && (!best || fret < best.fret)) best = { string: index + 1, fret };
+  });
+  if (!best) return '';
+  return `<notations><technical><string>${best.string}</string><fret>${best.fret}</fret></technical></notations>`;
+}
+
 function symbolsToMusicXml(staffs) {
   const divisions = 480;
   const measureCapacity = divisions * 4;
@@ -470,7 +486,8 @@ function symbolsToMusicXml(staffs) {
         closeMeasure();
         hasChordAnchor = false;
       }
-      measure += `<note>${isChordTone ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><voice>1</voice><type>${type}</type>${dots}<staff>1</staff></note>`;
+      const technical = isRest ? '' : guitarTechnicalXml(symbol);
+      measure += `<note>${isChordTone ? '<chord/>' : ''}${isRest ? '<rest/>' : pitchXml(symbol)}<duration>${duration}</duration><voice>1</voice><type>${type}</type>${dots}<staff>1</staff>${technical}</note>`;
       if (!isChordTone) {
         measureDuration += duration;
         hasChordAnchor = !isRest;
