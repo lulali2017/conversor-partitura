@@ -59,7 +59,9 @@
     #pdf-pages { padding:14px; display:grid; gap:14px; max-height:780px; overflow:auto; }
     #pdf-pages canvas { display:block; width:100%; height:auto; background:white; border-radius:5px; box-shadow:0 6px 20px #0008; }
     .empty { color:var(--muted); min-height:320px; display:grid; place-items:center; text-align:center; padding:30px; }
-    .score-side { min-width:0; background:#f8f8f7; color:#151515; }
+    .score-side { position:relative; min-width:0; background:#f8f8f7; color:#151515; }
+    .school-stamp { position:absolute; right:28px; top:67px; z-index:1; padding:7px 12px; border:3px double #8b2f2f; border-radius:7px; color:#8b2f2f; background:#fffdf8dd; font:900 .72rem/1.1 Georgia,serif; letter-spacing:.08em; transform:rotate(-2deg); box-shadow:0 2px 6px #0002; }
+    .school-stamp[hidden] { display:none; }
     .score-toolbar { position:sticky; top:0; z-index:2; padding:10px; background:#e7e9ee; display:flex; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #c7ccd6; }
     .score-toolbar button { padding:.52rem .72rem; }
     .score-toolbar label { font-size:.78rem; font-weight:700; margin-left:auto; }
@@ -166,7 +168,7 @@
             <span class="resize-hint">↘ ajuste o tamanho</span>
             <button id="float-collapse" class="float-collapse" type="button" title="Recolher painel">−</button>
           </div>
-          <div id="score"><div class="empty">A partitura e a tablatura aparecerão aqui.</div></div>
+          <div id="school-stamp" class="school-stamp" hidden>ESCOLA DO PROF LUIS</div><div id="score"><div class="empty">A partitura e a tablatura aparecerão aqui.</div></div>
         </div>
       </div>
     </section>

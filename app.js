@@ -11,7 +11,7 @@ const ui = {
   batchQueue: $('#batch-queue'), batchFiles: $('#batch-files'),
   play: $('#play'), stop: $('#stop'),
   fingeringMode: $('#fingering-mode'), fingeringLabel: $('#fingering-label'),
-  showTab: $('#show-tab'), bibleMessage: $('#bible-message'), bibleText: $('#bible-text'), bibleReference: $('#bible-reference'),
+  showTab: $('#show-tab'), schoolStamp: $('#school-stamp'), bibleMessage: $('#bible-message'), bibleText: $('#bible-text'), bibleReference: $('#bible-reference'),
   metroMode: $('#metro-mode'), metroBpm: $('#metro-bpm'), metroSound: $('#metro-sound'),
   metroPitch: $('#metro-pitch'), metroVolume: $('#metro-volume'), metroLight: $('#metro-light'),
   notesVolume: $('#notes-volume'),
@@ -184,13 +184,15 @@ function disposeScore() {
   stopAutoScroll();
   alphaTabApi?.destroy();
   alphaTabApi = null;
+  ui.schoolStamp.hidden = true;
   ui.score.replaceChildren();
 }
 
 function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
+  const showSchoolBrand = xmlText.includes('ESCOLA DO PROF LUIS') && xmlText.includes('CONVERSÃO HOMR');
   musicXml = xmlText;
   disposeScore();
-  const bytes = new TextEncoder().encode(xmlText);
+  const bytes = new TextEncoder().encode(musicXml);
   alphaTabApi = new alphaTab.AlphaTabApi(ui.score, {
     core: {
       fontDirectory: 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.6.3/dist/font/',
@@ -207,6 +209,7 @@ function loadMusicXml(xmlText, filename = 'partitura.musicxml') {
   });
   alphaTabApi.error.on((error) => setStatus(`AlphaTab: ${error.message ?? error}`, true));
   alphaTabApi.scoreLoaded.on((score) => {
+    ui.schoolStamp.hidden = !showSchoolBrand;
     loadedScore = score;
     scoreBaseTempo = Math.round(score.tempo || 120);
     ui.metroBpm.value = scoreBaseTempo;
