@@ -15,6 +15,7 @@ const ui = {
   themeToggle: $('#theme-toggle'), zoomOut: $('#zoom-out'), zoomReset: $('#zoom-reset'), zoomIn: $('#zoom-in'),
   autoScroll: $('#auto-scroll'), scrollSpeed: $('#scroll-speed'), floatCollapse: $('#float-collapse'),
   metroStart: $('#metro-start'),
+  metroPanel: $('#metronome-toolbar'), metroDrag: $('#metro-drag'),
   progressFloat: $('#progress-float'), progressMessage: $('#progress-message'),
   progressPercent: $('#progress-percent'), progressEta: $('#progress-eta'), progressBar: $('#progress-bar'),
   progressDrag: $('#progress-drag'),
@@ -858,3 +859,51 @@ ui.progressDrag.addEventListener('pointerdown', (event) => {
 });
 ui.progressDrag.addEventListener('dblclick', centerProgressBox);
 restoreProgressPosition();
+
+function resetMetroPanelPosition() {
+  ui.metroPanel.style.left = 'auto';
+  ui.metroPanel.style.top = 'auto';
+  ui.metroPanel.style.right = window.innerWidth <= 820 ? '10px' : '18px';
+  ui.metroPanel.style.bottom = window.innerWidth <= 820 ? '10px' : '18px';
+  localStorage.removeItem('metroPanelPosition');
+}
+
+function restoreMetroPanelPosition() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('metroPanelPosition'));
+    if (!saved) return;
+    const rect = ui.metroPanel.getBoundingClientRect();
+    ui.metroPanel.style.right = 'auto';
+    ui.metroPanel.style.bottom = 'auto';
+    ui.metroPanel.style.left = `${Math.min(window.innerWidth - rect.width, Math.max(0, saved.left))}px`;
+    ui.metroPanel.style.top = `${Math.min(window.innerHeight - rect.height, Math.max(0, saved.top))}px`;
+  } catch { localStorage.removeItem('metroPanelPosition'); }
+}
+
+ui.metroDrag.addEventListener('pointerdown', (event) => {
+  const rect = ui.metroPanel.getBoundingClientRect();
+  const offsetX = event.clientX - rect.left;
+  const offsetY = event.clientY - rect.top;
+  ui.metroPanel.style.right = 'auto';
+  ui.metroPanel.style.bottom = 'auto';
+  ui.metroPanel.style.left = `${rect.left}px`;
+  ui.metroPanel.style.top = `${rect.top}px`;
+  ui.metroDrag.setPointerCapture(event.pointerId);
+  const move = (moveEvent) => {
+    const current = ui.metroPanel.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - current.width, Math.max(0, moveEvent.clientX - offsetX));
+    const top = Math.min(window.innerHeight - current.height, Math.max(0, moveEvent.clientY - offsetY));
+    ui.metroPanel.style.left = `${left}px`;
+    ui.metroPanel.style.top = `${top}px`;
+  };
+  const end = () => {
+    ui.metroDrag.removeEventListener('pointermove', move);
+    const finalRect = ui.metroPanel.getBoundingClientRect();
+    localStorage.setItem('metroPanelPosition', JSON.stringify({ left: finalRect.left, top: finalRect.top }));
+  };
+  ui.metroDrag.addEventListener('pointermove', move);
+  ui.metroDrag.addEventListener('pointerup', end, { once: true });
+  ui.metroDrag.addEventListener('pointercancel', end, { once: true });
+});
+ui.metroDrag.addEventListener('dblclick', resetMetroPanelPosition);
+restoreMetroPanelPosition();
